@@ -30,6 +30,20 @@ First gate review (separate agent, 2026-11-19): **fail**, six must-fix items, al
 | 6. Learning path | 6b pass: no recap answer before two wipes on that lesson (QA checks every pull). **6a accepted by the Director** at 61-69% of 100 guilds against 70% (`tools/results-gate6.txt`, decisions.md) |
 | 7. Separate-agent gate review | Done twice; second review passes everything except 6a |
 
+## Phase 4 gate (fixed 2026-11-28, issue #37)
+
+The milestone plan's Phase 4 gate, made measurable. Fixed now that the phase has started: new ideas go to beta.
+
+| Check | Measured by | Status |
+| --- | --- | --- |
+| 1. A 10-week season plays start to finish with every system in use | Season bot (#44) from a level-10 guild: dungeons, quests, DKP store, trash, keystones with affixes, weekly chest, attunements, Normal, Heroic, Mythic, Onyxiety, hall, bank, events, collection. No Lua errors in Lua 5.1, LuaJIT or Fengari; also played through the addon in tests/addon_test.py | Open |
+| 2. The economy earns and spends on Tuning's hour targets | Economy bot (#44): gold an hour in the air within 20% of 625; DKP for a Heroic raider within 20% of 150 a week; the hall (1,030 DKP) in 6-8 weeks | Open |
+| 3. Kill rates stay on target | Bots: Normal first pull about 70%, Heroic with the right card 40-60%, Mythic 15-30% (design doc 4.6) | Open |
+| 4. Leaderboard sync between two simulated clients | Two addon instances on one simulated guild channel end with identical boards; replay verification accepts honest records and rejects tampered ones (#43) | Open |
+| 5. Every new screen meets the slice's bar | Keyboard reach, contrast at 70% and 120% in both themes, no errors in the addon test | Open |
+| 6. Design doc has no open questions | Design doc section 13 | Pass (2026-11-19) |
+| 7. Separate-agent gate review passes | A reviewer who hasn't seen the work | Open |
+
 ## Where things live
 
 | What | Where |
