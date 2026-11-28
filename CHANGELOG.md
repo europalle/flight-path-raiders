@@ -2,6 +2,13 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.8.0-alpha (2026-11-28)
+
+- Leaderboards: a Boards tab with this week's Heroic and Mythic boards (each raid), the season's keystone ladder, the hall of fame and the hall of shame. Your ranked runs and your best key post to the guild by themselves; every guildie's addon replays each record against that week's seed and keeps it only if it checks out.
+- The week now follows the server's weekly reset, so the whole guild shares affixes and ranked seeds. "End the week" moved to Settings, Guild data (practice: ranked runs still count by the server's week). The hub button is now Leaderboards.
+- Practice guildies: four made-up guilds play each week with the real engine so the boards have company until beta. Turn them off in Settings, Guild data.
+- Ranked score: +50 for a kill with nobody dead. /fpr name sets the name your runs post under.
+
 ## 0.7.0-alpha (2026-11-28)
 
 - The Guild tab: once the guild averages level 60 and has a Normal kill, spend DKP on a guild hall. Barracks (+5 roster slots, twice), Tavern (one more recruit on offer, twice), Guild Bank, Training Dummy, War Room and Trophy Hall.

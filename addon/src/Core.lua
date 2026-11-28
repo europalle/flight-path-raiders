@@ -7,7 +7,7 @@ ns.Core = Core
 local SAVE_VERSION = 2
 local DEFAULTS = {
   version = SAVE_VERSION,
-  settings = { scale = 1.0, theme = "auto", point = nil, playback = "animated", speed = 1, sound = true, keys = true, motion = "full" },
+  settings = { scale = 1.0, theme = "auto", point = nil, playback = "animated", speed = 1, sound = true, keys = true, motion = "full", guildies = true },
   guild = nil,          -- the game state (engine/game.lua), created on first open; one guild per account (design doc)
 }
 
@@ -40,12 +40,33 @@ local function dayKey()
   local untilReset = (GetQuestResetTime and GetQuestResetTime()) or 0
   return math.floor((now + untilReset) / 86400)
 end
+-- The weekly reset: the server's next weekly reset, in hours and then weeks since 1970, so it stays the same
+-- number all week and every client on the realm agrees on it (the ranked seeds and affixes hang on it).
+function Core.WeekKey()
+  local now = (time and time()) or 0
+  local untilReset = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()
+  if not untilReset then untilReset = 604800 - ((now - 140400) % 604800) end  -- no API: Tuesdays 15:00 UTC
+  return math.floor(math.floor((now + untilReset) / 3600 + 0.5) / 168)
+end
+function Core.UntilReset()
+  local now = (time and time()) or 0
+  local s = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()
+  return s or (604800 - ((now - 140400) % 604800))
+end
 function Core.Guild()
   if not ns.db.guild then
     ns.db.guild = ns.Game.NewGame(((time and time()) or 1) % 2147483646 + 1)
     ns.db.dayKey = dayKey()
   end
   ns.Game.Upgrade(ns.db.guild)
+  -- The server's weekly reset ends the guild's week (once, however many weeks went by).
+  local st = ns.db.guild
+  local wk = Core.WeekKey()
+  if st.calWeek ~= wk then
+    if st.calWeek then ns.Game.EndWeek(st) end
+    st.calWeek = wk
+    if ns.Sync and ns.db.settings then ns.Sync.Guildies(wk) end
+  end
   local k = dayKey()
   if ns.db.dayKey ~= k then
     if ns.db.dayKey then ns.Game.NewDay(ns.db.guild) end
@@ -73,12 +94,13 @@ events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(_, event, name)
   if event == "ADDON_LOADED" and name == ADDON then
     loadSave()
+    if ns.Sync then ns.Sync.Init() end
     events:UnregisterEvent("ADDON_LOADED")
   end
 end)
 
 local function help()
-  Core.Print("/fpr opens the board. /fpr selftest checks the combat engine. /fpr scale 70-120 sets the size. /fpr theme light|dark|auto. /fpr reset puts the board back in the middle.")
+  Core.Print("/fpr opens the board. /fpr selftest checks the combat engine. /fpr scale 70-120 sets the size. /fpr theme light|dark|auto. /fpr reset puts the board back in the middle. /fpr name sets the name your runs post under.")
 end
 
 SLASH_FLIGHTPATHRAIDERS1 = "/fpr"
@@ -98,6 +120,15 @@ SlashCmdList.FLIGHTPATHRAIDERS = function(msg)
     if arg ~= "light" and arg ~= "dark" and arg ~= "auto" then return Core.Print("Theme is light, dark or auto.") end
     ns.db.settings.theme = arg
     ns.Board.ApplyTheme()
+  elseif cmd == "endweek" then
+    -- Practice only: the lockouts reset now, but ranked runs still count by the server's week.
+    ns.Game.EndWeek(Core.Guild()); if ns.Board.Render then ns.Board.Render() end
+    Core.Print("Week ended early (practice). Ranked boards still go by the server's weekly reset.")
+  elseif cmd == "name" then
+    local raw = strtrim(string.sub(strtrim(msg or ""), 5))
+    if raw == "" then return Core.Print("Board name: " .. ns.Sync.Who().guild .. ". /fpr name <text> changes it (24 letters).") end
+    ns.db.boardName = string.sub(raw, 1, 24)
+    Core.Print("Your runs post as " .. ns.db.boardName .. ".")
   elseif cmd == "reset" then
     ns.db.settings.point = nil
     ns.Board.ApplyPosition()

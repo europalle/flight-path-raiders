@@ -141,3 +141,18 @@ function WOW_KEY(key, shift)
   return f and (rawget(f, "labelText") or rawget(f, "tip")) or nil
 end
 GetTime = function() return os.clock() end
+-- Addon messages (leaderboard sync): sent messages land in WOW_ADDON_OUT for a test to deliver.
+WOW_ADDON_OUT = {}
+C_ChatInfo = {
+  RegisterAddonMessagePrefix = function(p) WOW_PREFIX = p; return true end,
+  SendAddonMessage = function(prefix, msg, channel, target)
+    assert(#msg <= 255, "addon message over 255 bytes")
+    WOW_ADDON_OUT[#WOW_ADDON_OUT + 1] = { prefix = prefix, msg = msg, channel = channel, target = target }
+  end,
+}
+WOW_PLAYER = WOW_PLAYER or "Bubbi"
+UnitName = function(u) return WOW_PLAYER end
+IsInGuild = function() return WOW_GUILD ~= nil end
+GetGuildInfo = function() return WOW_GUILD end
+Ambiguate = function(name) return (string.match(name, "^([^%-]+)")) end
+C_DateAndTime = { GetSecondsUntilWeeklyReset = function() local now = time() return 604800 - ((now - 140400) % 604800) end }

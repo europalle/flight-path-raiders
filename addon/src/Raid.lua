@@ -164,6 +164,7 @@ end
 function P.DoPull(st, prep)
   local out = G().Pull(st, prep)
   if out.error then B().Toast(out.error); B().Render(); return end
+  if prep.mode == "heroic" or prep.mode == "mythic" then ns.Sync.PostRun(prep.mode, G().raidOf(prep.boss)) end
   ns.Audio.Play("pull")
   if ns.db.settings.playback == "summary" then B().Go("Results", { out = out, prep = prep })
   else B().Go("Playback", { out = out, prep = prep, round = 1, t = 0 }) end

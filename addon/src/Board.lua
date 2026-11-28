@@ -8,7 +8,7 @@ ns.Board = Board
 ns.Pages = ns.Pages or {}
 
 local W, H = 960, 540
-local TABS = { { "Hub", 24, 87 }, { "Roster", 119, 108 }, { "Tavern", 235, 108 }, { "Journal", 351, 115 }, { "Guild", 474, 100 } }
+local TABS = { { "Hub", 24, 87 }, { "Roster", 119, 108 }, { "Tavern", 235, 108 }, { "Journal", 351, 115 }, { "Guild", 474, 100 }, { "Boards", 578, 100 } }
 local frame, chrome, body, modal
 Board.page, Board.args = "Hub", {}
 

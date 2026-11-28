@@ -300,6 +300,49 @@ local function sideRoll(st, salt, n)
 end
 local function pick(st, list) return list[1 + (rngNext(st) % #list)] end
 
+-- ---------------------------------------------------------------- weekly seeds (design doc 2 and 11, Phase 4)
+-- The addon sets st.calWeek to the server's week number at each weekly reset; without it (tests, the web
+-- playtest) the guild's own week counts. Every guild in the same week gets the same affixes and the same
+-- ranked fight seeds, so a guildie can replay anyone's ranked run against that week's seed.
+function G.WeekOf(st) return st.calWeek or st.week end
+local function mix(h) h = (h * 16807.0) % 2147483647; h = (h * 48271.0) % 2147483647; return floor(h) end  -- floats: Fengari
+function G.WeekSeed(w) return mix((w * 7919.0 + 104729.0) % 2147483647 + 1) end
+-- The seed of a ranked fight: the week, the boss, the mode and how many ranked fights this run has had.
+function G.RankedSeed(w, bossIndex, mode, n)
+  local h = (G.WeekSeed(w) + bossIndex * 7919.0 + ((mode == "mythic") and 104729.0 or 0) + n * 977.0) % 2147483647
+  return (mix(h + 1) % 2147483646) + 1
+end
+G.SEASON_WEEKS = 10
+-- Server weeks (the addon's st.calWeek) count from 1970; season 1 starts with the week of 1 December 2026.
+G.SEASON_EPOCH = 2969
+function G.SeasonOf(w)
+  if w >= G.SEASON_EPOCH then w = w - G.SEASON_EPOCH + 1 end
+  return math.max(1, floor((w - 1) / G.SEASON_WEEKS) + 1)
+end
+function G.raidOf(boss) return (boss == "onyxiety") and "onyx" or "molten" end
+G.RAIDS = { molten = "The Molten Bore", onyx = "Onyxiety's Lair" }
+-- This week's ranked runs: one list of fights per mode and raid, reset when the week changes.
+function G.RankedLog(st)
+  local w = G.WeekOf(st)
+  if not st.ranked or st.ranked.week ~= w then st.ranked = { week = w, heroic = {}, mythic = {} } end
+  return st.ranked
+end
+-- Ranked score (design doc 11), from a run's fights: +1,000 a kill (Mythic +2,000), -150 a wipe, -50 for each
+-- raider who died (benched), +5 for every round under 20 at a kill, +50 for a kill with nobody dead.
+-- Each fight is { result, rounds, dead = { names } }. The verifier calls this with the fights it rebuilt.
+function G.RunScore(mode, fights)
+  local kills, wipes, rounds, flawless, benched, seen = 0, 0, 0, 0, 0, {}
+  for _, f in ipairs(fights or {}) do
+    if f.result == "kill" then
+      kills = kills + 1; rounds = rounds + math.max(0, 20 - f.rounds)
+      if #f.dead == 0 then flawless = flawless + 1 end
+    else wipes = wipes + 1 end
+    for _, n in ipairs(f.dead) do if not seen[n] then seen[n] = true; benched = benched + 1 end end
+  end
+  local per = (mode == "mythic") and 2000 or 1000
+  return kills * per - wipes * 150 - benched * 50 + rounds * 5 + flawless * 50, { kills = kills, wipes = wipes, benched = benched, flawless = flawless }
+end
+
 function G.role(cls, spec) local s = G.SPECS[cls] for i = 1, #s do if s[i][1] == spec then return s[i][3] end end end
 function G.specName(cls, spec) local s = G.SPECS[cls] for i = 1, #s do if s[i][1] == spec then return s[i][2] end end end
 function G.defaultZone(c)
@@ -503,8 +546,13 @@ function G.cohesion(st, ids)
   return (n > 0) and (s / n / 10) or 0
 end
 -- Heroic score this week (design doc 11): +1,000 a kill, -150 a wipe, -50 per benched raider, +5 per round under 20.
-function G.heroicScore(st)
-  local sc = st.score
+function G.heroicScore(st) return G.rankedScore(st, "heroic") end
+function G.rankedScore(st, mode)
+  local log = G.RankedLog(st)
+  local runs, total = log[mode] or {}, 0
+  for _, fights in pairs(runs) do total = total + G.RunScore(mode, fights) end
+  if next(runs) or mode ~= "heroic" then return total end
+  local sc = st.score  -- a save from before engine 14, in the middle of a week
   local benched = 0
   for i = 1, #st.roster do if st.roster[i].benched then benched = benched + 1 end end
   return sc.kills * 1000 - sc.wipes * 150 - benched * 50 + sc.rounds * 5
@@ -705,6 +753,10 @@ function G.Warnings(st, prep)
 end
 
 local function seedFor(st, prep)
+  if ranked(prep.mode) then
+    local run = G.RankedLog(st)[prep.mode][G.raidOf(prep.boss)] or {}
+    return G.RankedSeed(G.WeekOf(st), G.BOSS[prep.boss].index, prep.mode, #run)
+  end
   local h = (st.seed % 100000) * 7 + st.week * 131 + (G.BOSS[prep.boss].index - 1) * 17 + ((prep.mode == "heroic") and 5 or ((prep.mode == "mythic") and 11 or 0)) + st.pulls * 977
   return (h % 2147483646) + 1
 end
@@ -1081,6 +1133,15 @@ function G.Pull(st, prep)
   -- History keeps the replay record (inputs plus result), never the log: playback rebuilds it (engine/replay.lua).
   local rec = ns.Replay and ns.Replay.Encode(input, { result = s.result, rounds = s.rounds, checksum = s.checksum, engine = s.engine }) or nil
   out.record = rec
+  if ranked(prep.mode) and rec then
+    local log = G.RankedLog(st)
+    local raidId = G.raidOf(prep.boss)
+    log[prep.mode][raidId] = log[prep.mode][raidId] or {}
+    local dead = {}
+    for i = 1, #s.raid do if not s.raid[i].alive then dead[#dead + 1] = input.raid[i].name end end
+    local run = log[prep.mode][raidId]
+    run[#run + 1] = { boss = prep.boss, result = s.result, rounds = s.rounds, dead = dead, rec = rec }
+  end
   table.insert(st.history, 1, { week = st.week, boss = prep.boss, mode = prep.mode, result = s.result, rounds = s.rounds, tactic = prep.tactic, record = rec })
   while #st.history > 40 do table.remove(st.history) end
   return out
@@ -1140,6 +1201,7 @@ function G.Assign(st, item, to)
       local o = others[rint(st, #others)]
       moraleAdd(o, -5, "loot drama")
       st.dramas = (st.dramas or 0) + 1
+      st.dramaWeek = (st.dramaWeek or 0) + 1
       if st.dramas >= 5 then G.Achieve(st, "drama5") end
       note = note .. " Loot drama in Discord: " .. o.name .. " is upset (-5 morale)."
     end
@@ -1424,8 +1486,10 @@ G.AFFIX_TEXT = {
 G.KEY = { start = 2, maxRounds = 60, gold = 45, goldPer = 5, dkp = 5, dkpWeek = 50, item = { 50, 62 } }
 -- This week's pair, the same for every guild with the same weekly seed (design doc 2).
 function G.WeekAffixes(st)
-  local wk = st.week + (st.seed % 97)
-  return { G.AFFIX_BASE[1 + (wk % 2)], G.AFFIX_WEEKLY[1 + sideRoll(st, wk * 977, #G.AFFIX_WEEKLY)] }
+  return G.AffixesFor(G.WeekOf(st))
+end
+function G.AffixesFor(w)
+  return { G.AFFIX_BASE[1 + (w % 2)], G.AFFIX_WEEKLY[1 + mix(G.WeekSeed(w) + 977.0) % #G.AFFIX_WEEKLY] }
 end
 local function keyState(st)
   st.keystone = st.keystone or { level = G.KEY.start, best = 0, dkpWeek = 0, dungeon = 1 }
@@ -1473,7 +1537,8 @@ function G.Keystone(st, prep)
     input.mode = "keystone"; input.key = k.level; input.affixes = affixes
     local s = G.Summary(ns.Simulate(input))
     out.rounds = out.rounds + s.rounds
-    out.fights[i] = { id = boss, boss = ns.Data.BOSSES[boss].name, result = s.result, rounds = s.rounds, survivors = s.survivors, checksum = s.checksum }
+    local rec = ns.Replay and ns.Replay.Encode(input, { result = s.result, rounds = s.rounds, checksum = s.checksum, engine = s.engine }) or nil
+    out.fights[i] = { id = boss, boss = ns.Data.BOSSES[boss].name, result = s.result, rounds = s.rounds, survivors = s.survivors, checksum = s.checksum, rec = rec }
     if s.result ~= "kill" then ok = false; break end
   end
   if ok and out.rounds > G.KEY.maxRounds then ok = false; out.timeout = true end
@@ -1491,6 +1556,15 @@ function G.Keystone(st, prep)
     it.eligible = copy(prep.ids); it.assign = suggest(st, it, it.eligible)
     st.pending[#st.pending + 1] = it; out.item = it
     if k.level >= 10 then G.Achieve(st, "key10") end
+    -- The keystone ladder (design doc 11): highest key cleared this season, then fewest rounds.
+    local season = G.SeasonOf(G.WeekOf(st))
+    local br = k.bestRun
+    if not br or br.season ~= season or k.level > br.level or (k.level == br.level and out.rounds < br.rounds) then
+      local recs = {}
+      for i2, f in ipairs(out.fights) do recs[i2] = f.rec end
+      k.bestRun = { season = season, week = G.WeekOf(st), level = k.level, rounds = out.rounds, dungeon = D.id, recs = recs }
+      out.ladder = true
+    end
     k.best = math.max(k.best, k.level); k.weekBest = math.max(k.weekBest or 0, k.level); k.level = k.level + 1
     out.quests = questEvent(st, "dungeon", { ids = prep.ids })
     catchUp(st, prep.ids)
@@ -1646,6 +1720,7 @@ function G.EndWeek(st)
   end
   st.mscore = { kills = 0, wipes = 0, rounds = 0 }
   st.score = { kills = 0, wipes = 0, rounds = 0 }
+  st.dramaWeek = 0
   if st.keystone then st.keystone.dkpWeek = 0; st.keystone.weekBest = 0 end
   G.NewDay(st)
   local msg = "Week " .. st.week .. ". Lockouts reset and benched raiders are back."

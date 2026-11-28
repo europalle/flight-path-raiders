@@ -33,6 +33,14 @@ local function bossState(st, b)
   local h = not G().heroicOpen(st) and "H locked" or p.heroicWeek and "H done" or p.heroicWipes > 0 and ("H " .. p.heroicWipes .. " wipes") or "H open"
   return n .. " · " .. h
 end
+-- "in 2 days 4 hours": time to the server's weekly reset.
+function P.untilReset()
+  local s = ns.Core.UntilReset()
+  local d, h = math.floor(s / 86400), math.floor((s % 86400) / 3600)
+  if d > 0 then return "in " .. d .. (d == 1 and " day " or " days ") .. h .. (h == 1 and " hour" or " hours") end
+  local m = math.floor((s % 3600) / 60)
+  return "in " .. h .. " h " .. m .. " min"
+end
 local function bossArt(x, y, w, h, b)
   if ns.MEDIA.bosses and ns.MEDIA.bosses[b.id] then UI.tex(x, y, w, h, "boss-" .. b.id)
   else UI.rect(x, y, w, h, "barbg"); UI.text(x, y + h / 2 - 14, string.sub(b.name, 1, 1), { head = true, size = 26, col = "muted", w = w, justify = "CENTER" }) end
@@ -56,7 +64,7 @@ function P.Hub(st)
     if st.chest then UI.button(756, 214, 162, 30, "Weekly chest!", function() P.Chest() end, { size = 13, tip = "Last week filled it: pick one" }) end
   else
     UI.text(270, 140, "Everything is dead this week.", { head = true, size = 20 })
-    UI.text(270, 170, "End the week to reset the lockouts.", { size = 13, col = "muted" })
+    UI.text(270, 170, "The lockouts reset with the server " .. P.untilReset() .. ".", { size = 13, col = "muted" })
   end
   -- Raids: every boss, every mode; Onyxiety's Lair on its own row (Phase 4).
   UI.text(24, 262, "The Molten Bore", { head = true, size = 16 })
@@ -119,10 +127,7 @@ function P.Hub(st)
     UI.button(712, 286, 224, 40, "Keystone +" .. ki.level, function() B().Go("Keystone") end,
       { disabled = not ready, tip = ready and ("This week: " .. g.AFFIX_TEXT[ki.affixes[1]][1] .. " and " .. g.AFFIX_TEXT[ki.affixes[2]][1] .. ". Best: +" .. ki.best) or "Keystones need level 60." })
   end
-  UI.button(484, 334, 220, 40, "End the week", function()
-    confirm("End week " .. st.week .. "? Lockouts reset and benched raiders come back. Morale under 20 may quit.", function()
-      g.EndWeek(st); B().Render() end, "End the week")
-  end)
+  UI.button(484, 334, 220, 40, "Leaderboards", function() B().Go("Boards") end, { tip = "Lockouts reset " .. P.untilReset() .. ". Guildies' ranked runs, checked by replay." })
   UI.button(712, 334, 224, 40, "DKP store (" .. st.dkp .. ")", function() P.DKPStore() end, { tip = "Spend DKP on a boss's item for the highest mode you've cleared." })
   UI.text(484, 382, "Heroic score: " .. UI.money(g.heroicScore(st)) .. " (best " .. UI.money(st.bestScore) .. ")", { size = 12, col = "muted", w = 452 })
   -- Today's quests (Phase 4): they complete on their own during normal play.
@@ -298,6 +303,7 @@ function P.Keystone(st, args)
   UI.button(780, 460, 140, 44, "Start key", function()
     local o = g.Keystone(st, prep)
     if o.error then B().Toast(o.error); B().Render() return end
+    if o.ladder then ns.Sync.PostKey() end
     ns.Audio.Play("pull")
     B().Go("KeystoneResult", { out = o })
   end, { kind = "primary", size = 18, disabled = #probs > 0, tip = probs[1] })
@@ -819,6 +825,98 @@ function P.Settings(st, args)
     UI.button(560, 160, 150, 36, "New guild", function()
       confirm("Start a new guild? This one is gone for good.", function() ns.db.guild = nil; B().Go("Hub") end, "Start over")
     end, { size = 12.5 })
+    label(236, "Board name: " .. ns.Sync.Who().guild, "Your runs post under it. /fpr name changes it")
+    label(292, "Practice guildies", "Four made-up guilds on your boards until beta")
+    seg(560, 272, { { true, "On" }, { false, "Off" } }, s.guildies ~= false, function(v) s.guildies = v; if v then ns.db.guildiesWeek = nil; ns.Sync.Guildies(G().WeekOf(st)) end end, 64)
+    label(348, "End the week now", "Practice: ranked boards still go by the server's reset")
+    UI.button(560, 328, 150, 36, "End the week", function()
+      confirm("End week " .. st.week .. " now? Lockouts reset and benched raiders come back; morale under 20 may quit. Ranked runs still count by the server's week.", function()
+        G().EndWeek(st); B().Render() end, "End the week")
+    end, { size = 12.5 })
   end
   UI.button(820, 466, 96, 40, "Done", function() B().Go("Hub") end, { kind = "primary", size = 19 })
+end
+
+-- ------------------------------------------------------------------ leaderboards (Phase 4, #43)
+-- Built from checked run records only (engine/ladder.lua): your guildies' and, until beta, practice guildies'.
+function P.Boards(st, args)
+  local g, Ld, S = G(), ns.Ladder, ns.Sync
+  local view = S.View()
+  local week = g.WeekOf(st)
+  local mode, raid = args.mode or "heroic", args.raid or "molten"
+  local me = S.Me()
+  local function who(e)
+    local sim = S.SIM_BY[e.tag] ~= nil
+    return e.guild .. " (" .. e.tag .. ")", sim, e.tag == me
+  end
+  -- This week's ranked board.
+  UI.panel(24, 100, 300, 424, nil, nil, true)
+  UI.text(40, 112, "This week", { head = true, size = 20 })
+  UI.text(40, 140, "Resets " .. P.untilReset() .. ". Best score per guild.", { size = 11.5, col = "muted", w = 270 })
+  for i, m in ipairs({ { "heroic", "Heroic" }, { "mythic", "Mythic" } }) do
+    UI.button(40 + (i - 1) * 60, 162, 56, 28, m[2], function() B().Go("Boards", { mode = m[1], raid = raid }) end, { kind = m[1] == mode and "selected" or "normal", size = 11.5 })
+  end
+  for i, r in ipairs({ { "molten", "Molten" }, { "onyx", "Onyxiety" } }) do
+    UI.button(164 + (i - 1) * 76, 162, 72, 28, r[2], function() B().Go("Boards", { mode = mode, raid = r[1] }) end, { kind = r[1] == raid and "selected" or "normal", size = 11, tip = g.RAIDS[r[1]] })
+  end
+  local rows = Ld.Raid(view, week, mode, raid)
+  for i = 1, math.min(9, #rows) do
+    local e = rows[i]
+    local y = 198 + (i - 1) * 34
+    local name, sim, mine = who(e)
+    UI.panel(36, y, 276, 30, "row")
+    UI.text(44, y + 8, i .. ".", { size = 12.5, w = 22, col = i == 1 and "good" or "ink" })
+    UI.text(66, y + 3, e.guild, { size = 12, w = 160, col = mine and "good" or "ink" })
+    UI.text(66, y + 17, e.tag .. (sim and " · practice" or ""), { size = 11, w = 160, col = "muted" })
+    UI.text(226, y + 8, UI.money(e.score), { size = 12.5, w = 78, justify = "RIGHT" })
+    UI.button(36, y, 276, 30, nil, nil, { kind = "row", tip = name .. "\n" .. e.kills .. " kills, " .. e.wipes .. " wipes, " .. e.benched .. " benched\n" .. e.fights .. " pulls, every one replayed and checked" })
+  end
+  if #rows == 0 then UI.text(40, 206, "No " .. g.MODES[mode].label .. " runs in " .. g.RAIDS[raid] .. " yet this week.", { size = 12, col = "muted", w = 270, wrap = true, h = 40 }) end
+  local mine = 0
+  for _, e in ipairs(rows) do if e.tag == me then mine = e.score end end
+  UI.text(40, 504, "Your score: " .. UI.money(g.rankedScore(st, mode)), { size = 11.5, col = "muted", w = 270 })
+  -- The keystone ladder.
+  local season = g.SeasonOf(week)
+  UI.panel(334, 100, 300, 424, nil, nil, true)
+  UI.text(350, 112, "Keystone ladder", { head = true, size = 20 })
+  UI.text(350, 140, "Season " .. season .. ": highest key, then fewest rounds.", { size = 11.5, col = "muted", w = 270 })
+  local keys = Ld.Keys(view, season)
+  for i = 1, math.min(10, #keys) do
+    local e = keys[i]
+    local y = 164 + (i - 1) * 34
+    local name, sim, mineK = who(e)
+    UI.panel(346, y, 276, 30, "row")
+    UI.text(354, y + 8, i .. ".", { size = 12.5, w = 22, col = i == 1 and "good" or "ink" })
+    UI.text(376, y + 3, e.guild, { size = 12, w = 160, col = mineK and "good" or "ink" })
+    UI.text(376, y + 17, e.tag .. (sim and " · practice" or ""), { size = 11, w = 160, col = "muted" })
+    UI.text(536, y + 8, "+" .. e.level .. " · " .. e.rounds .. "r", { size = 12.5, w = 78, justify = "RIGHT" })
+    UI.button(346, y, 276, 30, nil, nil, { kind = "row", tip = name .. "\n+" .. e.level .. " in " .. e.rounds .. " rounds" })
+  end
+  if #keys == 0 then UI.text(350, 172, "No keystones cleared this season yet.", { size = 12, col = "muted", w = 270 }) end
+  -- Halls of fame and shame.
+  UI.panel(644, 100, 292, 424, nil, nil, true)
+  UI.text(660, 112, "Hall of fame", { head = true, size = 20 })
+  local fame = Ld.Fame(view, week)
+  local y = 144
+  for i = 1, math.min(6, #fame) do
+    local f = fame[i]
+    UI.icon(660, y + 1, 14, "chest")
+    UI.text(680, y, (f.week and ("Week " .. (f.week - week + st.week)) or ("Season " .. f.season .. ", #" .. f.place)) .. ": " .. f.what, { size = 11, col = "muted", w = 244 })
+    UI.text(680, y + 15, f.who .. (f.score and (" · " .. UI.money(f.score)) or (" · +" .. f.level)), { size = 11.5, w = 244 })
+    y = y + 36
+  end
+  if #fame == 0 then UI.text(660, y, "Each week's winners land here at the reset.", { size = 11.5, col = "muted", w = 260 }); y = y + 24 end
+  y = math.max(y + 8, 300)
+  UI.text(660, y, "Hall of shame", { head = true, size = 17 })
+  y = y + 28
+  local shame = Ld.Shame(view, week)
+  for _, s in ipairs(shame) do
+    UI.icon(660, y + 1, 14, "warn")
+    UI.text(680, y, s.what .. ": " .. s.who .. " (" .. s.n .. ")", { size = 11.5, w = 244 })
+    y = y + 22
+  end
+  if #shame == 0 then UI.text(660, y, "Nobody has embarrassed themselves yet.", { size = 11.5, col = "muted", w = 260 }) end
+  local stt = S.stats
+  UI.text(660, 480, "Checked by replay: " .. stt.got .. " kept, " .. stt.rejected .. " turned away", { size = 11, col = "muted", w = 264 })
+  if stt.lastWhy then UI.button(656, 496, 272, 20, nil, nil, { kind = "row", tip = "Last record turned away:\n" .. stt.lastWhy }) ; UI.text(660, 500, "Why was one turned away?", { size = 11, col = "muted", w = 264 }) end
 end

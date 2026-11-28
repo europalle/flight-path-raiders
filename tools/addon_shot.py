@@ -243,6 +243,7 @@ if __name__ == "__main__":
         click("Settings"); shot_scales(f"settings-{theme}"); click("Done")
         L.execute("local st = FlightPathRaidersDB.guild st.dkp = 600 for _, b in ipairs({'bank', 'barracks', 'warroom'}) do FPR_NS.Game.Build(st, b) end for i = 1, 5 do FPR_NS.Game.Stash(st, { name = 'Test Ring', slot = 'trinket', lvl = 50 + i, q = 'rare', boe = true }) end FPR_NS.Game.Achieve(st, 'first_blood')")
         L.execute("FPR_NS.Board.Go('Guild')"); shot_scales(f"guild-{theme}")
+        L.execute("for i = 1, 12 do FPR_NS.Sync.Pump() end FPR_NS.Board.Go('Boards')"); shot_scales(f"boards-{theme}")
         L.execute("FPR_NS.Board.Go('Journal', { view = 'attune' })"); shot_scales(f"attune-{theme}")
         L.execute("FPR_NS.Board.Go('Keystone')"); shot_scales(f"keystone-{theme}")
         click("Start key"); L.execute("FPR_NS.Board.args.opened = -100; FPR_NS.Board.Render()"); shot_scales(f"keyresult-{theme}")

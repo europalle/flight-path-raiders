@@ -29,7 +29,7 @@ local function n36(s) local v = tonumber(s, 36); if not v then error("FPR: bad n
 -- Optional fields keep "not set" apart from 0, so a rebuilt input is the same input, not just an equivalent one.
 local function o36(n) if n == nil then return "" end return b36(n) end
 local function on36(s) if s == nil or s == "" then return nil end return n36(s) end
-local function esc(s) return (string.gsub(s, "[%%|/,%.]", function(c) return string.format("%%%02X", string.byte(c)) end)) end
+local function esc(s) return (string.gsub(s, "[%%|/,%.~]", function(c) return string.format("%%%02X", string.byte(c)) end)) end
 local function unesc(s) return (string.gsub(s, "%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
 local function split(s, sep)
   local out, start = {}, 1

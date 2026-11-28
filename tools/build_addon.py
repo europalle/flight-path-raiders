@@ -4,9 +4,9 @@ runs exactly the code every test checks. Usage: python3 tools/build_addon.py"""
 import os, shutil, re
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 OUT = os.path.join(ROOT, "addon/dist/FlightPathRaiders")
-ENGINE = ["engine/rng.lua", "engine/data.lua", "engine/sim.lua", "engine/bosses.lua", "engine/validate.lua", "engine/progress.lua", "engine/replay.lua", "engine/game.lua"]
+ENGINE = ["engine/rng.lua", "engine/data.lua", "engine/sim.lua", "engine/bosses.lua", "engine/validate.lua", "engine/progress.lua", "engine/replay.lua", "engine/game.lua", "engine/ladder.lua"]
 TESTS = ["tests/fixtures.lua", "tests/selftest.lua"]
-SRC = ["addon/src/Core.lua", "addon/src/SelfTest.lua", "addon/src/Audio.lua", "addon/src/UI.lua", "addon/src/Board.lua", "addon/src/Pages.lua", "addon/src/Raid.lua"]
+SRC = ["addon/src/Core.lua", "addon/src/SelfTest.lua", "addon/src/Audio.lua", "addon/src/UI.lua", "addon/src/Board.lua", "addon/src/Pages.lua", "addon/src/Raid.lua", "addon/src/Sync.lua"]
 version = re.search(r"ENGINE_VERSION = (\d+)", open(os.path.join(ROOT, "engine/sim.lua")).read()).group(1)
 shutil.rmtree(OUT, ignore_errors=True)
 for sub in ("Engine", "Test"): os.makedirs(os.path.join(OUT, sub))
@@ -25,7 +25,7 @@ toc = f"""## Interface: 16001
 ## Title: Flight Path Raiders
 ## Notes: Run a 10-player raid team on your flight paths.
 ## Author: Bubbi
-## Version: 0.7.0-alpha (engine {version})
+## Version: 0.8.0-alpha (engine {version})
 ## SavedVariables: FlightPathRaidersDB
 
 """ + "\n".join(files) + "\n"
