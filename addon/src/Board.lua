@@ -157,6 +157,19 @@ function Board.OpenModal(fn) Board.modal = fn; focusIndex = 0; Board.Render() en
 function Board.CloseModal() Board.modal = nil; focusIndex = 0; Board.Render() end
 function Board.Toast(msg) Board.toast = msg; ns.Core.Print(msg) end
 
+-- Short animations outside playback (a loot reveal, a report): redraw every frame for a moment.
+local animUntil, animFrame = 0, nil
+function Board.Animate(sec)
+  local now = GetTime and GetTime() or 0
+  animUntil = math.max(animUntil, now + sec)
+  if not animFrame then
+    animFrame = CreateFrame("Frame")
+    animFrame:SetScript("OnUpdate", function()
+      if not frame or not frame:IsShown() or frame:GetScript("OnUpdate") then return end
+      if (GetTime and GetTime() or 0) <= animUntil then Board.Render() end
+    end)
+  end
+end
 -- A once-a-second redraw while something on screen counts down (a party out on runs). Stops by itself.
 local ticker, tickWhile, tickAcc = nil, nil, 0
 function Board.TickWhile(cond)

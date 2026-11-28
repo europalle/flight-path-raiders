@@ -84,7 +84,15 @@ function P.Hub(st)
       local done = 1 - left / (e.runs * g.EXPEDITION.secPerRun)
       UI.panel(484, 286, 220, 40, "row")
       UI.bar(492, 312, 204, 6, done, "accent")
-      UI.text(494, 292, "Out: " .. e.runs .. " runs · back in " .. string.format("%d:%02d", math.floor(left / 60), left % 60), { size = 12, w = 204 })
+      UI.text(494, 292, "Back in " .. string.format("%d:%02d", math.floor(left / 60), left % 60), { size = 12, w = 100 })
+      -- The party's faces, bobbing along the road.
+      local t = GetTime and GetTime() or 0
+      for i, id in ipairs(e.ids) do
+        local c = g.byId(st, id)
+        local hop = (ns.db.settings.motion == "reduced") and 0 or math.floor(math.abs(math.sin(t * 3 + i)) * 3)
+        if c then UI.portrait(592 + (i - 1) * 21, 289 - hop, 19, c.cls, c.look) end
+      end
+      UI.button(484, 286, 220, 40, nil, nil, { kind = "row", tip = e.runs .. " dungeon runs. Back in " .. string.format("%d:%02d", math.floor(left / 60), left % 60) .. "." })
       B().TickWhile(function() return st.expedition ~= nil end)
     else
       UI.button(484, 286, 220, 40, "They're back! Open the report", function()
@@ -263,13 +271,27 @@ end
 -- The report when a party comes back: everything at once, then one handout.
 function P.Report(o)
   local g = G()
+  local opened = GetTime and GetTime() or 0
+  B().Animate(2.5)
   B().OpenModal(function(st)
+    local age = (GetTime and GetTime() or 0) - opened
+    if ns.db.settings.motion == "reduced" then age = 99 end
+    local shown = 0
     UI.panel(200, 96, 560, 360, "panel", "rule", true)
     UI.icon(220, 114, 34, "chest")
     UI.text(264, 112, "The party is back", { head = true, size = 22 })
     UI.text(264, 142, o.runs .. (o.runs == 1 and " dungeon run" or " dungeon runs"), { size = 12.5, col = "muted" })
     local y = 176
-    local function line(icon, text, col) UI.icon(222, y, 16, icon); UI.text(246, y, text, { size = 13, col = col or "ink", w = 490 }); y = y + 26 end
+    -- Lines arrive one after another, each sliding in.
+    local function line(icon, text, col)
+      shown = shown + 1
+      local a = math.max(0, math.min(1, (age - 0.3 * shown) / 0.3))
+      if a > 0 then
+        local dx = math.floor((1 - a) * 30)
+        UI.icon(222 + dx, y, 16, icon, { alpha = a }); UI.text(246 + dx, y, text, { size = 13, col = col or "ink", w = 490, alpha = a })
+      end
+      y = y + 26
+    end
     line("coin", "+" .. o.gold .. " gold from the runs" .. (o.sold > 0 and (", +" .. o.soldGold .. " for " .. o.sold .. " things nobody needed (sold on the way home)") or ""))
     if #o.levels > 0 then
       local ups = {}

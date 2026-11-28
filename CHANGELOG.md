@@ -1,0 +1,18 @@
+# Changelog
+
+Each build the Director installs gets a version here, newest first.
+
+## 0.5.0-alpha (2026-11-28)
+
+- Dungeons: "Send them out" sends up to five on 1, 5 or 10 runs (30 seconds each). They're away until they're back; then one report and one "Hand out all". Junk is sold on the way home.
+- Traits: two-letter badges on every roster row and prep card; hover for the full text. Main-Spec Loot Only only minds gear it could have used, once per batch.
+- Loot: each item previews what the handout does to morale; items drop in with a rarity glow.
+- Playback: floating damage and heal numbers, the boss flashes when hit hard, the stage shakes on throws and bombs, next round's target glows during the wind-up, deaths fade, raiders say things in speech bubbles.
+- Ragnaroast is an animated puppet: he breathes, pumps his fist before a throw and sinks into his pot at round 10.
+- Settings, Accessibility: "Effects: Reduced" turns off shaking, floating numbers and bobbing.
+- Roster fixes from the Director's screenshot; Away status for the party that's out.
+- Engine 11: keystones exist in the rules (no screen yet).
+
+## 0.4.0-slice (2026-11-28)
+
+- First install: levelling from 10, daily quests, the DKP store, all five boss drawings.

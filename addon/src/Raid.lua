@@ -455,9 +455,12 @@ local function previewText(st, it, to)
 end
 P.previewText = previewText
 function P.LootWindow()
+  local opened = GetTime and GetTime() or 0
+  B().Animate(1.5)
   B().OpenModal(function(st)
     local g = G()
     if #st.pending == 0 then return false end
+    local age = (ns.db.settings.motion == "reduced") and 99 or ((GetTime and GetTime() or 0) - opened)
     UI.panel(150, 92, 660, 412, "panel", "rule", true)
     UI.icon(170, 110, 40, "chest")
     UI.text(222, 106, "Loot", { head = true, size = 24 })
@@ -469,7 +472,11 @@ function P.LootWindow()
       local it = st.pending[i]
       local y = 168 + (i - P.lootFirst) * 134
       UI.panel(168, y, 624, 122, "row")
-      UI.icon(184, y + 16, 48, UI.itemIcon(it))
+      -- The reveal: the item's icon drops in and its rarity glows for a moment.
+      local k = i - P.lootFirst
+      local a = math.max(0, math.min(1, (age - 0.35 * k) / 0.35))
+      if a < 1 then UI.rect(176, y + 8, 64, 64, UI.T().rarity[it.q] or "accent", (1 - a) * 0.6, "row") end
+      UI.icon(184, y + 16 - math.floor((1 - a) * 18), 48, UI.itemIcon(it), { alpha = math.max(0.15, a) })
       UI.text(248, y + 17, it.name, { size = 15, col = UI.T().rarity[it.q] or "ink", w = 530 })
       if g.FLAVOUR[it.name] then UI.button(244, y + 13, 300, 22, nil, nil, { kind = "row", tip = it.name .. "\n" .. g.FLAVOUR[it.name] }) end
       UI.text(248, y + 38, UI.title(it.q) .. " · " .. (it.slot == "armor" and (UI.title(it.type) .. " armor") or UI.title(it.slot)) .. " · gear level " .. it.lvl .. " · " .. (it.from or ""), { size = 12, col = "muted", w = 530 })
