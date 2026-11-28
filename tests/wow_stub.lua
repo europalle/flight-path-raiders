@@ -92,7 +92,7 @@ function WOW_FIRE(event, ...)
     local ev = rawget(f, '_events'); if ev and ev[event] and f._scripts.OnEvent then f._scripts.OnEvent(f, event, ...) end
   end
 end
-time = os.time
+time = function() return WOW_TIME or os.time() end
 date = os.date
 GameTooltip = mock("GameTooltip")
 -- Test helpers: every visible button and every visible text, as the player would see them.

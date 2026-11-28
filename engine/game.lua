@@ -476,7 +476,7 @@ local function sortedBy(list, key)  -- stable and runtime-independent: ties brok
   return t
 end
 function G.DefaultPrep(st, boss, mode)
-  local avail = filter(st.roster, function(c) return not (mode == "heroic" and c.benched) end)
+  local avail = filter(st.roster, function(c) return not (mode == "heroic" and c.benched) and not G.isAway(st, c.id) end)
   local function pickRole(r, n)
     local l = sortedBy(filter(avail, function(c) return G.role(c.cls, c.spec) == r end), G.gearLevel)
     local out = {} for i = 1, math.min(n, #l) do out[i] = l[i] end return out
@@ -530,6 +530,9 @@ function G.Problems(st, prep)
   if prep.mode == "heroic" and p.heroicWeek then out[#out + 1] = G.BOSS[prep.boss].name .. " is already dead on Heroic this week. The lockout resets next week." end
   if #prep.ids < 1 then out[#out + 1] = "Pick at least one raider." end
   if #prep.ids > 10 then out[#out + 1] = "Raids take 10." end
+  for i = 1, #prep.ids do
+    if G.isAway(st, prep.ids[i]) then out[#out + 1] = byId(st, prep.ids[i]).name .. " is out on dungeon runs." end
+  end
   if #prep.ids > 0 and avgLevel(st, prep.ids) < G.LEVEL.raidGate then
     out[#out + 1] = "Average level " .. avgLevel(st, prep.ids) .. ": raids need " .. G.LEVEL.raidGate .. ". Level up in dungeons first."
   end
@@ -887,7 +890,17 @@ function G.Assign(st, item, to)
     end
   end
   moraleAdd(c, G.MORALE.loot, "loot")
-  for _, x in ipairs(group) do if x ~= c and contains(x.traits, "main_spec_loot_only") then moraleAdd(x, -3, "someone else got gear") end end
+  -- Main-Spec Loot Only: upset when someone else gets gear they could have used. A batch (an expedition's
+  -- loot) counts once per character, not once per item (Director, 2026-11-28).
+  for _, x in ipairs(group) do
+    if x ~= c and contains(x.traits, "main_spec_loot_only") and G.canWear(x, item) and item.lvl > x.gear[item.slot].lvl then
+      local once = item.batch and st.batchHits and st.batchHits[item.batch]
+      if not (once and once[K(x.id)]) then
+        moraleAdd(x, -3, "someone else got gear")
+        if item.batch then st.batchHits = st.batchHits or {}; st.batchHits[item.batch] = st.batchHits[item.batch] or {}; st.batchHits[item.batch][K(x.id)] = true end
+      end
+    end
+  end
   if contains(c.traits, "main_character") then
     c.looted = true
     for _, x in ipairs(group) do if x ~= c and G.canWear(x, item) and item.lvl > x.gear[item.slot].lvl then moraleAdd(x, -2, "wanted it") end end
@@ -907,7 +920,7 @@ end
 -- The party for a quick dungeon: the five lowest-level raiders (then the lowest geared), so the whole roster levels and gears.
 function G.DungeonParty(st)
   local l = {}
-  for i = 1, #st.roster do l[i] = st.roster[i] end
+  for i = 1, #st.roster do if not G.isAway(st, st.roster[i].id) then l[#l + 1] = st.roster[i] end end
   table.sort(l, function(a, b)
     if G.level(a) ~= G.level(b) then return G.level(a) < G.level(b) end
     if G.gearLevel(a) ~= G.gearLevel(b) then return G.gearLevel(a) < G.gearLevel(b) end
@@ -1028,6 +1041,109 @@ function G.NewDay(st)
   rollTavern(st); G.RollQuests(st)
 end
 
+-- ---------------------------------------------------------------- expeditions: "Send them out" (Director, 2026-11-28)
+-- Instead of clicking dungeons one at a time, a party of up to 5 goes out for 1, 5 or 10 runs. Each run takes
+-- real time (30 seconds); the party is away until they're back. On return everything resolves at once: gold, XP,
+-- quests, and one handout of the loot. Junk is sold on the way home; only upgrades come back, each already
+-- matched to the party member it helps most. `now` is passed in (the addon's clock, a bot's virtual clock),
+-- so the rules stay deterministic.
+G.EXPEDITION = { secPerRun = 30, runs = { 1, 5, 10 } }
+function G.isAway(st, id)
+  local e = st.expedition
+  if not e then return false end
+  return contains(e.ids, id)
+end
+function G.SendOut(st, ids, runs, now)
+  if st.expedition then return { error = "A party is already out." } end
+  if #ids < 1 or #ids > 5 then return { error = "Send 1 to 5 characters." } end
+  runs = math.max(1, math.min(10, runs or 1))
+  st.expedition = { ids = copy(ids), runs = runs, start = now, done = now + runs * G.EXPEDITION.secPerRun, batch = (st.dungeonRuns or 0) + 1 }
+  return { done = st.expedition.done, runs = runs }
+end
+function G.ExpeditionLeft(st, now)
+  local e = st.expedition
+  if not e then return nil end
+  return math.max(0, e.done - now)
+end
+-- Brings the party back if their time is up. Returns nil while they're still out.
+function G.Return(st, now, force)
+  local e = st.expedition
+  if not e or (now < e.done and not force) then return nil end
+  st.expedition = nil
+  local first = #st.pending + 1
+  local out = { runs = e.runs, gold = 0, levels = {}, quests = {}, tomes = 0, sold = 0, soldGold = 0, items = {} }
+  local ups = {}
+  for r = 1, e.runs do
+    local o = G.Dungeon(st, e.ids)
+    out.gold = out.gold + (o.gold or 0)
+    for _, q in ipairs(o.quests or {}) do out.quests[#out.quests + 1] = q end
+    for _, u in ipairs(o.levels or {}) do
+      local seen = ups[K(u.id)]
+      if seen then seen.to = u.to else ups[K(u.id)] = { id = u.id, name = u.name, from = u.from, to = u.to }; out.levels[#out.levels + 1] = ups[K(u.id)] end
+    end
+    if o.tome then out.tomes = out.tomes + 1 end
+  end
+  -- The loot: best first, each to whoever it helps most, against the gear they'll have after the earlier picks.
+  local items = {}
+  for i = #st.pending, first, -1 do items[#items + 1] = table.remove(st.pending, i) end
+  table.sort(items, function(a, b) if a.lvl ~= b.lvl then return a.lvl > b.lvl end return a.name < b.name end)
+  local virt = {}
+  local function vg(c, slot) local k = K(c.id) .. slot return virt[k] or c.gear[slot].lvl end
+  for _, it in ipairs(items) do
+    local best, gain = nil, 0
+    for _, id in ipairs(e.ids) do
+      local c = byId(st, id)
+      if c and G.canWear(c, it) and it.lvl - vg(c, it.slot) > gain then best = c; gain = it.lvl - vg(c, it.slot) end
+    end
+    if best then
+      virt[K(best.id) .. it.slot] = it.lvl
+      it.assign = best.id; it.batch = e.batch
+      st.pending[#st.pending + 1] = it; out.items[#out.items + 1] = it
+    else
+      out.sold = out.sold + 1; out.soldGold = out.soldGold + G.sellValue(it); st.gold = st.gold + G.sellValue(it)
+    end
+  end
+  st.lastExpedition = { runs = out.runs, gold = out.gold, soldGold = out.soldGold, sold = out.sold, levels = #out.levels, items = #out.items }
+  return out
+end
+-- Hands out every waiting item to its suggested owner (one click for a whole batch).
+function G.AssignAll(st)
+  local msgs = {}
+  while #st.pending > 0 do
+    local it = st.pending[1]
+    local m = G.AssignPending(st, 1, it.assign or G.SuggestFor(st, it))
+    if m == "Can't equip that." then m = G.AssignPending(st, 1, "sell") end  -- the owner has left: sell it
+    msgs[#msgs + 1] = m
+  end
+  return msgs
+end
+-- What a handout would do, for the loot window (no randomness used): the recipient's morale, who else minds,
+-- and the chances that a Need roller or loot drama gets involved.
+function G.LootPreview(st, item, to)
+  local out = { effects = {}, risks = {} }
+  if to == "sell" then out.effects[1] = { text = "Sold for " .. G.sellValue(item) .. " gold", good = true } return out end
+  local c = byId(st, tonumber(to))
+  if not c then return out end
+  out.effects[#out.effects + 1] = { text = c.name .. " +" .. G.MORALE.loot .. " morale (" .. c.gear[item.slot].lvl .. " to " .. item.lvl .. ")", good = true }
+  local lawyer = false
+  for _, id in ipairs(item.eligible or {}) do
+    local x = byId(st, id)
+    if x and x ~= c then
+      local wants = G.canWear(x, item) and item.lvl > x.gear[item.slot].lvl
+      if contains(x.traits, "discord_lawyer") then lawyer = true end
+      if contains(x.traits, "main_spec_loot_only") and wants then
+        local once = item.batch and st.batchHits and st.batchHits[item.batch] and st.batchHits[item.batch][K(x.id)]
+        if not once then out.effects[#out.effects + 1] = { text = x.name .. " -3 morale (Main-Spec Loot Only)", good = false } end
+      end
+      if contains(c.traits, "main_character") and wants then out.effects[#out.effects + 1] = { text = x.name .. " -2 morale (wanted it; " .. c.name .. " is the Main Character)", good = false } end
+      if contains(x.traits, "needs_on_everything") and G.canWear(x, item) then out.risks[#out.risks + 1] = x.name .. " may roll Need first (15%)" end
+    end
+  end
+  if contains(c.traits, "discord_lawyer") then lawyer = true end
+  out.risks[#out.risks + 1] = "Loot drama " .. (lawyer and "20%" or "10%") .. (lawyer and " (Discord Lawyer present)" or "")
+  return out
+end
+
 -- ---------------------------------------------------------------- keystones (design doc 7, engine 11)
 G.DUNGEONS = {
   { id = "deadlines", name = "The Deadlines", bosses = { "foreman_overtime", "captain_greenscreen", "van_grief" } },
@@ -1062,7 +1178,7 @@ function G.KeystoneInfo(st) local k = keyState(st) return { level = k.level, bes
 function G.KeystonePrep(st, dungeon)
   local k = keyState(st)
   dungeon = dungeon or k.dungeon
-  local avail = filter(st.roster, function(c) return G.level(c) >= G.LEVEL.cap end)
+  local avail = filter(st.roster, function(c) return G.level(c) >= G.LEVEL.cap and not G.isAway(st, c.id) end)
   local function best(r, n)
     local l = sortedBy(filter(avail, function(c) return G.role(c.cls, c.spec) == r end), G.gearLevel)
     local out = {} for i = 1, math.min(n, #l) do out[i] = l[i] end return out

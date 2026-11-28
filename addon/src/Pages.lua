@@ -75,20 +75,26 @@ function P.Hub(st)
   end
   -- This week.
   UI.text(484, 262, "This week", { head = true, size = 16 })
-  local party = g.DungeonParty(st)
-  local names = {}
-  for i, id in ipairs(party) do names[i] = g.byId(st, id).name end
-  UI.button(484, 286, 220, 40, "Quick dungeon", function()
-    local o = g.Dungeon(st)
-    if o.error then B().Toast(o.error) else
-      local msg = "Dungeon: +" .. o.gold .. " gold, " .. #(o.items or {}) .. " items"
-      if o.levels and #o.levels > 0 then msg = msg .. ", " .. #o.levels .. " level-ups" end
-      if o.tome then msg = msg .. ", and a Tome of Respec!" end
-      B().Toast(msg .. ".")
-      if #st.pending > 0 then P.LootWindow() return end
+  -- Dungeon runs (Director, 2026-11-28): send a party out for 1, 5 or 10 runs; they come back with everything at once.
+  local now = time()
+  local e = st.expedition
+  if e then
+    local left = g.ExpeditionLeft(st, now)
+    if left > 0 then
+      local done = 1 - left / (e.runs * g.EXPEDITION.secPerRun)
+      UI.panel(484, 286, 220, 40, "row")
+      UI.bar(492, 312, 204, 6, done, "accent")
+      UI.text(494, 292, "Out: " .. e.runs .. " runs · back in " .. string.format("%d:%02d", math.floor(left / 60), left % 60), { size = 12, w = 204 })
+      B().TickWhile(function() return st.expedition ~= nil end)
+    else
+      UI.button(484, 286, 220, 40, "They're back! Open the report", function()
+        local o = g.Return(st, time())
+        if o then ns.Audio.Play("open"); P.Report(o) end
+      end, { kind = "primary", size = 13 })
     end
-    B().Render()
-  end, { tip = "The five lowest-level raiders go: " .. table.concat(names, ", ") .. ". Everyone else gets half the XP. Gold and gear rise with level." })
+  else
+    UI.button(484, 286, 220, 40, "Send them out", function() P.SendOut() end, { tip = "Send up to five on dungeon runs: 30 seconds a run. Loot comes back in one go." })
+  end
   local pend = #st.pending
   UI.button(712, 286, 224, 40, pend > 0 and ("Loot waiting: " .. pend) or "No loot waiting", function() P.LootWindow() end, { disabled = pend == 0 })
   UI.button(484, 334, 220, 40, "End the week", function()
@@ -139,7 +145,8 @@ function P.Roster(st, args)
     local on = sel and c.id == sel.id
     UI.panel(24, y, 520, 22, "row", on and "accent" or "rule")
     UI.portrait(28, y + 1, 20, c.cls, c.look, c.benched)
-    UI.text(70, y + 4, c.name, { size = 12.5, col = c.benched and "muted" or "ink" })
+    UI.text(70, y + 4, c.name, { size = 12.5, col = c.benched and "muted" or "ink", w = 52 })
+    UI.traitBadges(124, y + 4, c)
     UI.icon(178, y + 4, 14, "class-" .. c.cls)
     UI.text(196, y + 4, UI.title(c.cls) .. " · " .. g.specName(c.cls, c.spec), { size = 12, w = 118 })
     UI.text(316, y + 4, tostring(g.level(c)), { size = 12, col = g.level(c) < g.LEVEL.cap and "accent" or "ink" })
@@ -148,8 +155,9 @@ function P.Roster(st, args)
     UI.text(416, y + 4, tostring(c.morale), { size = 11.5, col = UI.moraleCol(c.morale) })
     if c.morale < 40 then UI.icon(440, y + 4, 13, "warn") end
     if c.benched then UI.rect(456, y + 3, 60, 16, "bad"); UI.text(456, y + 5, "Benched", { size = 11, col = "badtext", w = 60, justify = "CENTER" })
+    elseif g.isAway(st, c.id) then UI.text(456, y + 4, "Away", { size = 12, col = "accent" })
     else UI.text(456, y + 4, (st.week - c.joined < 2) and "New" or "Ready", { size = 12, col = "muted" }) end
-    UI.button(24, y, 520, 22, nil, function() B().Go("Roster", { sel = c.id, filter = filter }) end, { kind = "row", tip = "Show " .. c.name })
+    UI.button(24, y, 520, 22, nil, function() B().Go("Roster", { sel = c.id, filter = filter }) end, { kind = "row", tip = "Show " .. c.name .. UI.traitTip(c) })
   end
   if #list < 14 then UI.text(24, 496, "Roster " .. #st.roster .. " / " .. g.ECON.rosterMax, { size = 12, col = "muted" }) end
   if not sel then return end
@@ -164,8 +172,6 @@ function P.Roster(st, args)
     UI.bar(704, 188, 150, 5, (c.xp or 0) / g.xpNeed(lv), "accent")
     UI.button(704, 184, 150, 12, nil, nil, { kind = "row", tip = (c.xp or 0) .. " / " .. g.xpNeed(lv) .. " XP to level " .. (lv + 1) })
   end
-  local pips = ({ common = 1, rare = 2, epic = 3, legendary = 4 })[c.rarity] or 1
-  for i = 1, 4 do UI.rect(663 + (i - 1) * 9, 174, 6, 6, i <= pips and UI.T().rarity[c.rarity] or "barbg") end
   UI.text(578, 202, "Traits", { size = 12, col = "muted" })
   local y = 222
   for _, t in ipairs(c.traits) do
@@ -190,7 +196,6 @@ function P.Roster(st, args)
     UI.text(858, ry + 6, "GL " .. it.lvl, { size = 12, w = 52, justify = "RIGHT" })
     if g.FLAVOUR[it.name] then UI.button(578, ry, 340, 26, nil, nil, { kind = "row", tip = it.name .. "\n" .. g.FLAVOUR[it.name] }) end
   end
-  UI.text(578, math.min(434, gy + 20 + 3 * step + 4), "Fire Whelp gear " .. c.fire .. " of 2", { size = 12 })
   local rcost = g.RespecCost(st, c.id)
   local tomes = st.tomes or 0
   local canRespec = st.gold >= rcost or tomes > 0
@@ -210,13 +215,79 @@ function P.Roster(st, args)
       UI.button(560, 320, 100, 36, "Cancel", function() B().CloseModal() end)
     end)
   end, { size = 12.5, disabled = not canRespec, tip = not canRespec and "Not enough gold." or "Change spec" })
-  UI.button(698, 460, 132, 40, "Fire gear " .. g.ECON.fireGear .. " g", function() B().Toast(g.BuyFire(st, c.id)); B().Render() end,
+  UI.button(698, 460, 132, 40, "Fire " .. c.fire .. "/2 · " .. g.ECON.fireGear .. " g", function() B().Toast(g.BuyFire(st, c.id)); B().Render() end,
     { size = 12.5, disabled = c.fire >= 2 or st.gold < g.ECON.fireGear, tip = "Fire resistance for Ragnaroast. Two pieces at most." })
   local back = math.floor(g.RARITY[c.rarity].cost * g.ECON.dismissBack / 100 + 0.5)
   UI.button(838, 460, 80, 40, "Dismiss", function()
     confirm("Dismiss " .. c.name .. "? You get " .. back .. " gold back, and every friendship they had is gone.", function() B().Toast(g.Dismiss(st, c.id)); B().Go("Roster") end, "Dismiss")
   end, { size = 12.5, disabled = #st.roster <= 1 })
   UI.text(578, 503, "Dismiss gives back " .. back .. " gold and ends every friendship.", { size = 11, col = "muted" })
+end
+
+-- ------------------------------------------------------------------ dungeon runs (Phase 4, Director 2026-11-28)
+function P.SendOut()
+  local g = G()
+  local pick = { runs = 5, ids = nil }
+  B().OpenModal(function(st)
+    pick.ids = pick.ids or g.DungeonParty(st)
+    UI.panel(200, 110, 560, 330, "panel", "rule", true)
+    UI.icon(220, 128, 30, "scroll")
+    UI.text(260, 126, "Send them out", { head = true, size = 20 })
+    UI.text(260, 152, "Up to five go on dungeon runs. Each run takes 30 seconds; they're away until they're back, then you get the gold, XP and one handout of loot.", { size = 12, col = "muted", w = 480 })
+    UI.text(220, 196, "Party", { size = 12.5, col = "muted" })
+    for i, id in ipairs(pick.ids) do
+      local c = g.byId(st, id)
+      if c then
+        local x = 220 + (i - 1) * 104
+        UI.panel(x, 214, 98, 56, "row")
+        UI.portrait(x + 6, 222, 40, c.cls, c.look)
+        UI.text(x + 50, 222, c.name, { size = 12, w = 46 })
+        UI.text(x + 50, 240, "Lv " .. g.level(c), { size = 11.5, col = "muted", w = 46 })
+      end
+    end
+    UI.text(220, 278, "The lowest level go first, then the lowest geared. Everyone at home gets half the XP.", { size = 11.5, col = "muted", w = 520 })
+    UI.text(220, 306, "How long", { size = 12.5, col = "muted" })
+    for i, n in ipairs(g.EXPEDITION.runs) do
+      local secs = n * g.EXPEDITION.secPerRun
+      UI.button(220 + (i - 1) * 176, 324, 170, 40, n .. (n == 1 and " run" or " runs") .. " · " .. (secs < 60 and (secs .. " s") or (math.floor(secs / 60) .. " min")),
+        function() pick.runs = n end, { size = 12.5, kind = pick.runs == n and "selected" or "normal" })
+    end
+    UI.button(420, 380, 150, 40, "Send them", function()
+      local o = g.SendOut(st, pick.ids, pick.runs, time())
+      if o.error then B().Toast(o.error) else ns.Audio.Play("tab"); B().Toast("Off they go: back in " .. (pick.runs * g.EXPEDITION.secPerRun) .. " seconds.") end
+      B().CloseModal()
+    end, { kind = "primary", size = 14 })
+    UI.button(590, 380, 150, 40, "Cancel", function() B().CloseModal() end)
+  end)
+end
+-- The report when a party comes back: everything at once, then one handout.
+function P.Report(o)
+  local g = G()
+  B().OpenModal(function(st)
+    UI.panel(200, 96, 560, 360, "panel", "rule", true)
+    UI.icon(220, 114, 34, "chest")
+    UI.text(264, 112, "The party is back", { head = true, size = 22 })
+    UI.text(264, 142, o.runs .. (o.runs == 1 and " dungeon run" or " dungeon runs"), { size = 12.5, col = "muted" })
+    local y = 176
+    local function line(icon, text, col) UI.icon(222, y, 16, icon); UI.text(246, y, text, { size = 13, col = col or "ink", w = 490 }); y = y + 26 end
+    line("coin", "+" .. o.gold .. " gold from the runs" .. (o.sold > 0 and (", +" .. o.soldGold .. " for " .. o.sold .. " things nobody needed (sold on the way home)") or ""))
+    if #o.levels > 0 then
+      local ups = {}
+      for i, u in ipairs(o.levels) do if i <= 5 then ups[i] = u.name .. " " .. u.from .. "-" .. u.to end end
+      line("check", "Level up: " .. table.concat(ups, ", ") .. (#o.levels > 5 and (" and " .. (#o.levels - 5) .. " more") or ""), "good")
+    end
+    for _, q in ipairs(o.quests) do line("scroll", "Quest done: " .. q.text .. " (+" .. q.gold .. " g, +" .. q.dkp .. " DKP)", "good") end
+    if o.tomes > 0 then line("book", o.tomes == 1 and "A Tome of Respec!" or (o.tomes .. " Tomes of Respec!"), "good") end
+    line("chest", #o.items == 0 and "No upgrades this time." or (#o.items .. (#o.items == 1 and " upgrade" or " upgrades") .. " to hand out, each matched to who it helps most."))
+    if #o.items > 0 then
+      UI.button(420, 396, 150, 44, "Hand out all", function()
+        local msgs = g.AssignAll(st); ns.Audio.Play("assign"); B().Toast(#msgs .. " items handed out."); B().CloseModal()
+      end, { kind = "primary", size = 15, tip = "Each item to the party member it helps most" })
+      UI.button(590, 396, 150, 44, "Look first", function() B().CloseModal(); P.LootWindow() end)
+    else
+      UI.button(590, 396, 150, 44, "Close", function() B().CloseModal() end)
+    end
+  end)
 end
 
 -- ------------------------------------------------------------------ DKP store (Phase 4, #40)

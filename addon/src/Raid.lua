@@ -57,10 +57,11 @@ function P.Prep(st, args)
         UI.text(x + 48, y + 6, c.name, { size = 11, w = cw - 50 })
       end
       if prep.potions[tostring(id)] then UI.icon(x + 30, y + 30, 14, "firepot") end
+      UI.traitBadges(x + 2, y + 34, c)
       UI.button(x, y, cw - 30, 48, nil, function()
         for i, v in ipairs(prep.ids) do if v == id then table.remove(prep.ids, i); break end end
         ns.Audio.Play("bench"); B().Render()
-      end, { kind = "row", tip = c.name .. ", " .. g.specName(c.cls, c.spec) .. ", GL " .. g.gearLevel(c) .. ", morale " .. c.morale .. ": click to bench for this pull" })
+      end, { kind = "row", tip = c.name .. ", " .. g.specName(c.cls, c.spec) .. ", GL " .. g.gearLevel(c) .. ", morale " .. c.morale .. ": click to bench for this pull" .. UI.traitTip(c) })
       UI.button(x + cw - 26, y + 24, 24, 20, string.sub(ZONE_LABEL[z], 1, 1), function()
         local nz = ZONES[(zi % 4) + 1]; prep.zones[tostring(id)] = nz; B().Render()
       end, { size = 11, tip = c.name .. ": move to " .. ZONE_LABEL[ZONES[(zi % 4) + 1]] })
@@ -345,6 +346,17 @@ local function candidates(st, item)
   table.sort(list, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.c.id < b.c.id end)
   return list
 end
+-- One line on what a handout does (traits and morale), and the full list for a tooltip.
+local function previewText(st, it, to)
+  local pv = G().LootPreview(st, it, to)
+  local parts, tip = {}, {}
+  for _, e in ipairs(pv.effects) do parts[#parts + 1] = e.text; tip[#tip + 1] = (e.good and "+ " or "- ") .. e.text end
+  for _, r in ipairs(pv.risks) do tip[#tip + 1] = "? " .. r end
+  local bad = 0
+  for _, e in ipairs(pv.effects) do if not e.good then bad = bad + 1 end end
+  return table.concat(parts, ". "), table.concat(tip, "\n"), bad
+end
+P.previewText = previewText
 function P.LootWindow()
   B().OpenModal(function(st)
     local g = G()
@@ -372,8 +384,10 @@ function P.LootWindow()
       for k = 1, math.min(3, #list - off) do
         local cd = list[k + off]
         local x = 248 + (k - 1) * 142
+        local _, ptip, pbad = previewText(st, it, cd.c.id)
         UI.button(x, y + 58, 136, 40, "", function() B().Toast(g.AssignPending(st, i, cd.c.id)); ns.Audio.Play("assign"); B().Render() end,
-          { kind = cd.c.id == best and "selected" or "normal", tip = "Give it to " .. cd.c.name })
+          { kind = cd.c.id == best and "selected" or "normal", tip = "Give it to " .. cd.c.name .. "\n" .. ptip .. UI.traitTip(cd.c) })
+        if pbad > 0 then UI.icon(x + 122, y + 54, 12, "warn") end
         UI.portrait(x + 14, y + 64, 28, cd.c.cls, cd.c.look)
         UI.text(x + 46, y + 71, cd.c.name, { size = 12.5, col = cd.c.id == best and "seltext" or "ink", w = 56 })
         UI.text(x + 92, y + 71, (cd.gain > 0 and "+" or "") .. cd.gain, { size = 12.5, col = cd.c.id == best and "seltext" or "ink", w = 28, justify = "RIGHT" })
@@ -389,8 +403,13 @@ function P.LootWindow()
       end
       if #list == 0 then UI.text(248, y + 70, "Nobody in the pull can use this.", { size = 12, col = "muted" }) end
       UI.button(700, y + 58, 84, 40, "Sell " .. g.sellValue(it) .. " g", function() B().Toast(g.AssignPending(st, i, "sell")); ns.Audio.Play("assign"); B().Render() end, { size = 12 })
-      if warn then UI.icon(250, y + 102, 14, "warn"); UI.text(270, y + 102, warn, { size = 11.5, w = 500 })
-      else UI.text(248, y + 102, it.slot == "armor" and ("Only " .. it.type .. " wearers are offered " .. it.type .. ".") or "", { size = 11.5, col = "muted", w = 500 }) end
+      -- What the suggested handout does: morale for the winner, who minds, and the Need roller.
+      local to = it.assign or best
+      if to and to ~= "sell" then
+        local line, _, bad = previewText(st, it, to)
+        UI.icon(250, y + 102, 14, bad > 0 and "warn" or "check")
+        UI.text(270, y + 102, line .. (warn and (". " .. warn) or ""), { size = 11, w = 440, col = bad > 0 and "ink" or "muted" })
+      elseif warn then UI.icon(250, y + 102, 14, "warn"); UI.text(270, y + 102, warn, { size = 11.5, w = 440 }) end
     end
     UI.text(170, 458.5, "Loot drama can happen: 10% per item.", { size = 11.5, col = "muted" })
     if #st.pending > 2 then
@@ -400,11 +419,8 @@ function P.LootWindow()
     end
     UI.button(486, 446, 120, 44, "Decide later", function() B().CloseModal() end)
     UI.button(614, 444, 178, 48, "Hand out", function()
-      for _ = 1, 50 do
-        if #st.pending == 0 then break end
-        local to = g.SuggestFor(st, st.pending[1])
-        B().Toast(g.AssignPending(st, 1, to))
-      end
+      local msgs = g.AssignAll(st)
+      B().Toast(#msgs .. (#msgs == 1 and " item" or " items") .. " handed out.")
       B().CloseModal()
     end, { kind = "primary", size = 20, tip = "Everything to the best upgrade; anything nobody needs is sold" })
   end)

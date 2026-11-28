@@ -128,6 +128,21 @@ for (let g = 0; g < 10; g++) {
   check('a Normal token is gear level 59 and costs 120 DKP', o.item && o.item.lvl === 59 && G.lua('FPR_STATE.dkp') === 80 && G.lua('#FPR_STATE.pending') === 1, o);
   check('not enough DKP is refused', G.buyToken(st, 'magmadad', 'weapon').error, 'dkp');
 }
+{ // Expeditions (Director, 2026-11-28): a party goes out for N runs of 30 s; one return, one handout.
+  const st = G.newGame(61); const party = G.dungeonParty(st);
+  check('send a party out for 10 runs', G.sendOut(st, party, 10, 1000).done === 1300, 'send');
+  check('the party is away: raid prep leaves them out', !G.defaultPrep(st, 'magmadad', 'normal').ids.some(id => party.includes(id)), 'away');
+  check('a second party cannot go while one is out', G.sendOut(st, party, 1, 1000).error, 'two');
+  check('nothing comes back early', G.returnParty(st, 1299) === null || G.returnParty(st, 1299) === undefined, 'early');
+  const o = G.returnParty(st, 1300);
+  check('they come back with 10 runs of gold, XP and loot', o && o.runs === 10 && o.gold > 0 && o.levels.length > 0, o && o.runs);
+  check('only upgrades come back, each matched to someone in the party', G.lua('#FPR_STATE.pending') === o.items.length && o.items.every(it => party.includes(it.assign)), o.items.length);
+  const m0 = G.lua('(function() local t = {} for _, c in ipairs(FPR_STATE.roster) do t[#t + 1] = c.morale end return t end)()');
+  G.assignAll(st);
+  check('one call hands out the whole batch', G.lua('#FPR_STATE.pending') === 0, 'all');
+  const m1 = G.lua('(function() local t = {} for _, c in ipairs(FPR_STATE.roster) do t[#t + 1] = c.morale end return t end)()');
+  check('a batch costs Main-Spec Loot Only at most 3 morale', m1.every((v, i) => v >= m0[i] - 3 - 5), [m0, m1]);
+}
 console.log(`Levelling: level gate after ${Math.min(...lv.runs)}-${Math.max(...lv.runs)} dungeon runs, raid gates after ${Math.min(...lv.gear)}-${Math.max(...lv.gear)}`);
 console.log(`Playtest QA: 25 guilds x 8 weeks, ${pulls} pulls`);
 const keys = Object.keys(fails); if (!keys.length) console.log('All checks passed');

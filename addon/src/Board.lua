@@ -157,6 +157,21 @@ function Board.OpenModal(fn) Board.modal = fn; focusIndex = 0; Board.Render() en
 function Board.CloseModal() Board.modal = nil; focusIndex = 0; Board.Render() end
 function Board.Toast(msg) Board.toast = msg; ns.Core.Print(msg) end
 
+-- A once-a-second redraw while something on screen counts down (a party out on runs). Stops by itself.
+local ticker, tickWhile, tickAcc = nil, nil, 0
+function Board.TickWhile(cond)
+  tickWhile = cond
+  if not ticker then
+    ticker = CreateFrame("Frame")
+    ticker:SetScript("OnUpdate", function(_, dt)
+      tickAcc = tickAcc + dt
+      if tickAcc < 1 then return end
+      tickAcc = 0
+      if not frame or not frame:IsShown() or not tickWhile or not tickWhile() or frame:GetScript("OnUpdate") then return end
+      if not Board.modal then Board.Render() end
+    end)
+  end
+end
 -- Playback ticks only while a pull is playing.
 function Board.StartPlayback(fn) frame:SetScript("OnUpdate", fn) end
 function Board.StopPlayback() if frame then frame:SetScript("OnUpdate", nil) end end
