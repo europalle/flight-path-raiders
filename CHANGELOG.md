@@ -2,6 +2,10 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.5.1-alpha (2026-11-28)
+
+- Keystones: the hub's second button is "Keystone +N" (it shows "Loot waiting" instead when there's loot). Pick one of three dungeons, see this week's two affixes explained and the party of five, and start the key. The result fills in boss by boss against the 60-round timer; clear and the key goes up, fail and it drops.
+
 ## 0.5.0-alpha (2026-11-28)
 
 - Dungeons: "Send them out" sends up to five on 1, 5 or 10 runs (30 seconds each). They're away until they're back; then one report and one "Hand out all". Junk is sold on the way home.

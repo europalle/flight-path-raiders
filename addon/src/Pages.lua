@@ -103,8 +103,16 @@ function P.Hub(st)
   else
     UI.button(484, 286, 220, 40, "Send them out", function() P.SendOut() end, { tip = "Send up to five on dungeon runs: 30 seconds a run. Loot comes back in one go." })
   end
+  -- Loot waiting takes this spot when there is some; otherwise it's the keystone (Phase 4).
   local pend = #st.pending
-  UI.button(712, 286, 224, 40, pend > 0 and ("Loot waiting: " .. pend) or "No loot waiting", function() P.LootWindow() end, { disabled = pend == 0 })
+  if pend > 0 then
+    UI.button(712, 286, 224, 40, "Loot waiting: " .. pend, function() P.LootWindow() end, { kind = "primary", size = 13 })
+  else
+    local ki = g.KeystoneInfo(st)
+    local ready = g.avgLevel(st) >= g.LEVEL.cap
+    UI.button(712, 286, 224, 40, "Keystone +" .. ki.level, function() B().Go("Keystone") end,
+      { disabled = not ready, tip = ready and ("This week: " .. g.AFFIX_TEXT[ki.affixes[1]][1] .. " and " .. g.AFFIX_TEXT[ki.affixes[2]][1] .. ". Best: +" .. ki.best) or "Keystones need level 60." })
+  end
   UI.button(484, 334, 220, 40, "End the week", function()
     confirm("End week " .. st.week .. "? Lockouts reset and benched raiders come back. Morale under 20 may quit.", function()
       g.EndWeek(st); B().Render() end, "End the week")
@@ -230,6 +238,107 @@ function P.Roster(st, args)
     confirm("Dismiss " .. c.name .. "? You get " .. back .. " gold back, and every friendship they had is gone.", function() B().Toast(g.Dismiss(st, c.id)); B().Go("Roster") end, "Dismiss")
   end, { size = 12.5, disabled = #st.roster <= 1 })
   UI.text(578, 503, "Dismiss gives back " .. back .. " gold and ends every friendship.", { size = 11, col = "muted" })
+end
+
+-- ------------------------------------------------------------------ keystones (Phase 4, #41)
+local KEYSEL = { dungeon = 1 }
+function P.Keystone(st, args)
+  local g = G()
+  B().crumb = "Keystone"
+  local ki = g.KeystoneInfo(st)
+  if args.dungeon then KEYSEL.dungeon = args.dungeon end
+  local prep = g.KeystonePrep(st, KEYSEL.dungeon)
+  -- Left: the key and this week's affixes.
+  UI.panel(24, 100, 440, 410)
+  UI.icon(40, 116, 40, "lock")
+  UI.text(90, 112, "Keystone +" .. ki.level, { head = true, size = 26 })
+  UI.text(90, 146, "Best this season: " .. (ki.best > 0 and ("+" .. ki.best) or "none yet") .. " · DKP this week " .. ki.dkpWeek .. " of " .. g.KEY.dkpWeek, { size = 12, col = "muted", w = 360 })
+  UI.text(40, 178, "Clear all three bosses within 60 rounds in all: the key goes up one. A wipe or the timer: down one.", { size = 12, w = 410, wrap = true, h = 34 })
+  UI.text(40, 222, "This week", { head = true, size = 16 })
+  for i, a in ipairs(ki.affixes) do
+    local t = g.AFFIX_TEXT[a]
+    local y = 250 + (i - 1) * 66
+    UI.panel(40, y, 408, 58, "row")
+    UI.text(54, y + 6, t[1] .. (i == 1 and " · base" or " · weekly"), { size = 13.5 })
+    UI.text(54, y + 26, t[2], { size = 11.5, col = "muted", w = 384, wrap = true, h = 30 })
+  end
+  local K = g.KEY
+  UI.text(40, 396, "Rewards: " .. (K.gold + K.goldPer * ki.level) .. " gold, " .. K.dkp .. " DKP (up to " .. K.dkpWeek .. " a week) and one item, gear level " .. math.min(K.item[2], K.item[1] + ki.level) .. ".", { size = 12, w = 408, wrap = true, h = 34 })
+  -- Right: dungeon and party.
+  UI.panel(478, 100, 458, 410)
+  UI.text(494, 112, "Dungeon", { head = true, size = 16 })
+  for i, d in ipairs(g.DUNGEONS) do
+    UI.button(494 + (i - 1) * 146, 138, 140, 36, d.name, function() B().Go("Keystone", { dungeon = i }) end,
+      { size = 12, kind = KEYSEL.dungeon == i and "selected" or "normal" })
+  end
+  local names = {}
+  for i, b in ipairs(g.DUNGEONS[KEYSEL.dungeon].bosses) do names[i] = ns.Data.BOSSES[b].name end
+  UI.text(494, 184, table.concat(names, " · "), { size = 11.5, col = "muted", w = 420 })
+  UI.text(494, 212, "Party", { head = true, size = 16 })
+  for i, id in ipairs(prep.ids) do
+    local c = g.byId(st, id)
+    local y = 240 + (i - 1) * 44
+    UI.panel(494, y, 426, 40, "row")
+    UI.portrait(500, y + 4, 32, c.cls, c.look)
+    UI.text(540, y + 4, c.name, { size = 13 })
+    UI.text(540, y + 21, UI.title(g.role(c.cls, c.spec)) .. " · " .. g.specName(c.cls, c.spec), { size = 11.5, col = "muted" })
+    UI.text(780, y + 12, "GL " .. g.gearLevel(c), { size = 12.5, w = 60 })
+    UI.traitBadges(860, y + 12, c)
+    UI.button(494, y, 426, 40, nil, nil, { kind = "row", tip = c.name .. UI.traitTip(c) })
+  end
+  local probs = g.KeystoneProblems(st, prep)
+  if #probs > 0 then UI.icon(494, 466, 14, "warn"); UI.text(514, 466, probs[1], { size = 12, w = 300 }) end
+  UI.button(780, 460, 140, 44, "Start key", function()
+    local o = g.Keystone(st, prep)
+    if o.error then B().Toast(o.error); B().Render() return end
+    ns.Audio.Play("pull")
+    B().Go("KeystoneResult", { out = o })
+  end, { kind = "primary", size = 18, disabled = #probs > 0, tip = probs[1] })
+end
+-- The run, boss by boss, against the 60-round timer; the boxes fill in one after another.
+function P.KeystoneResult(st, args)
+  local g = G()
+  local o = args.out
+  B().crumb = "Keystone · " .. o.dungeon .. " +" .. o.level
+  args.opened = args.opened or (GetTime and GetTime() or 0)
+  local age = (ns.db.settings.motion == "reduced") and 99 or ((GetTime and GetTime() or 0) - args.opened)
+  if age < 3 then B().Animate(3) end
+  local clear = o.result == "clear"
+  UI.panel(24, 100, 912, 120)
+  UI.text(40, 112, clear and ("Cleared! The key goes to +" .. o.next) or ("Failed. The key drops to +" .. o.next), { head = true, size = 24, col = clear and "good" or "bad" })
+  local t = math.min(1, age / 1.6)
+  local used = math.floor(o.rounds * t + 0.5)
+  UI.text(40, 152, "Timer: " .. used .. " of " .. g.KEY.maxRounds .. " rounds" .. (o.timeout and " (over time)" or ""), { size = 13 })
+  UI.bar(40, 176, 880, 14, math.min(1, used / g.KEY.maxRounds), (o.rounds > g.KEY.maxRounds) and "bad" or "accent")
+  UI.text(40, 196, g.AFFIX_TEXT[o.affixes[1]][1] .. " · " .. g.AFFIX_TEXT[o.affixes[2]][1], { size = 11.5, col = "muted" })
+  for i = 1, 3 do
+    local x = 24 + (i - 1) * 308
+    UI.panel(x, 232, 296, 140, "row")
+    local fgt = o.fights[i]
+    local a = math.max(0, math.min(1, (age - 0.5 * i) / 0.4))
+    if fgt and a > 0 then
+      UI.text(x + 14, 244, fgt.boss, { head = true, size = 16, alpha = a, w = 270 })
+      local won = fgt.result == "kill"
+      UI.text(x + 14, 276, won and "Down" or (fgt.result == "enrage" and "Enraged" or "Wiped"), { size = 20, col = won and "good" or "bad", alpha = a })
+      UI.text(x + 14, 310, fgt.rounds .. " rounds · " .. fgt.survivors .. " standing", { size = 12.5, alpha = a })
+    elseif not fgt then
+      UI.text(x + 14, 290, "Not reached", { size = 13, col = "muted" })
+    end
+  end
+  if age > 2 then
+    local y = 390
+    if clear then
+      UI.text(40, y, "+" .. (o.gold or 0) .. " gold · +" .. (o.dkp or 0) .. " DKP" .. (o.item and (" · " .. o.item.name .. " (GL " .. o.item.lvl .. ")") or ""), { size = 14 })
+      for _, q in ipairs(o.quests or {}) do y = y + 24; UI.text(40, y, "Quest done: " .. q.text, { size = 12.5, col = "good" }) end
+    else
+      UI.text(40, y, "No rewards. Try another dungeon, or gear up and come back.", { size = 13 })
+    end
+  end
+  if #st.pending > 0 and age > 2 then
+    UI.button(560, 460, 180, 44, "Loot waiting: " .. #st.pending, function() P.LootWindow() end, { kind = "primary", size = 14 })
+  end
+  UI.button(750, 460, 170, 44, "Run it again", function() B().Go("Keystone") end, { size = 15 })
+  UI.button(24, 474, 140, 36, "Hub", function() B().Go("Hub") end)
 end
 
 -- ------------------------------------------------------------------ dungeon runs (Phase 4, Director 2026-11-28)
