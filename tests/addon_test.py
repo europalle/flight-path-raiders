@@ -249,6 +249,19 @@ L.execute("WOW_CHAT = {}")
 ok = L.eval("FPR_NS.SelfTestRun")(True)
 chat = " ".join(L.eval("WOW_CHAT")[i] for i in range(1, len(L.eval("WOW_CHAT")) + 1))
 check("/fpr selftest passes inside the addon: " + chat[:120], ok is True and "passed" in chat)
+# Weekly chest and trash (Phase 4): a week with kills fills the chest; the first pull of a lockout runs the trash.
+slash("")
+L.execute("""local G = FPR_NS.Game local st = G.NewGame(93, { level = 60 }) FlightPathRaidersDB.guild = st
+  local p = G.DefaultPrep(st, 'magmadad', 'normal') p.tactic = 'burn' FPR_TRASH = G.Pull(st, p).trash
+  st.progress.magmadad.normalWeek = true G.EndWeek(st) FPR_NS.Board.Go('Hub')""")
+check("the first pull of the lockout runs Two Hours of Trash", L.eval("FPR_TRASH ~= nil and FPR_TRASH.item ~= nil"))
+press("Weekly chest!")
+check("a week with a kill fills the weekly chest", "The weekly chest" in text())
+pend0 = L.eval("#FlightPathRaidersDB.guild.pending")
+press("Take it")
+check("taking a choice empties the chest and hands the item to the loot window", L.eval("FlightPathRaidersDB.guild.chest == nil") and L.eval("#FlightPathRaidersDB.guild.pending") == pend0 + 1)
+L.execute("FPR_NS.Board.CloseModal(); FPR_NS.Board.Go('Hub')")
+slash("")
 # Keystones (Phase 4): from the hub, pick a dungeon, start the key, see the result.
 slash("")
 L.execute("FlightPathRaidersDB.guild = FPR_NS.Game.NewGame(91, { level = 60 }); FPR_NS.Board.Go('Hub')")

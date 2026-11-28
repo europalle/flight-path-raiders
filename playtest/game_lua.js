@@ -117,6 +117,7 @@
       respec: (st, id, spec, tome) => call("Respec", id, spec, !!tome),
       endWeek: st => call("EndWeek"),
       newDay: st => call("NewDay"),
+      openChest: (st, i) => call("OpenChest", i),
       sendOut: (st, ids, runs, now) => call("SendOut", ids, runs, now),
       returnParty: (st, now, force) => call("Return", now, !!force),
       assignAll: st => call("AssignAll"),

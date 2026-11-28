@@ -393,6 +393,11 @@ function P.Results(st, args)
   if #out.quit > 0 then alerts[#alerts + 1] = table.concat(out.quit, " and ") .. " rage quit the guild" end
   if #out.benched > 0 then alerts[#alerts + 1] = "Benched until reset: " .. table.concat(out.benched, ", ") end
   local good = {}
+  if out.trash then
+    local t = out.trash
+    good[#good + 1] = "Two Hours of Trash: -" .. t.cost .. " g, -2 morale for " .. t.tired .. (#t.skipped > 0 and (" (" .. table.concat(t.skipped, ", ") .. " was AFK)") or "")
+      .. (t.fire and (", " .. t.fire .. " found Fire Whelp gear") or "")
+  end
   if out.quests and #out.quests > 0 then
     for _, q in ipairs(out.quests) do good[#good + 1] = "Quest done: " .. q.text .. " (+" .. q.gold .. " g, +" .. q.dkp .. " DKP)" end
   end

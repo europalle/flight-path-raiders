@@ -2,6 +2,11 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.5.3-alpha (2026-11-28)
+
+- Two Hours of Trash: the first pull of each lockout (per mode) runs the trash gauntlet first: 10 gold, -2 morale for everyone except AFK on Trash, one piece of trash loot, and sometimes a Fire Whelp piece. Results say what happened.
+- The weekly chest: at each reset, last week's best keystone and your Normal and Heroic kills each put a choice in the chest (about one week in ten, also a Tome of Respec). A "Weekly chest!" button appears on the hub; pick one.
+
 ## 0.5.2-alpha (2026-11-28)
 
 - Art, drawn in-house: 19 trait icons replace the letter badges on every card; the nine dungeon bosses have portraits on the keystone screen and its result cards. Both sets are SVG files in art/kit/traits and art/kit/dungeon_bosses, editable in Illustrator.

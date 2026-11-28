@@ -718,6 +718,36 @@ end
 
 -- ---------------------------------------------------------------- the pull
 -- Runs the pull through the engine and applies everything that follows. Returns `out` (or { error = ... }).
+-- Two Hours of Trash (design doc 6.1, decided 2026-11-19): one quick gauntlet before the first boss of each
+-- lockout, in every mode. It costs a cauldron round (the food cauldron's price) and 2 morale, except for
+-- anyone with AFK on Trash, and drops a piece of trash loot; sometimes a Fire Whelp piece for someone who has room.
+G.TRASH = { cost = 10, morale = 2, fireChance = 30, item = { 48, 56 } }
+function G.Trash(st, prep)
+  st.trash = st.trash or {}
+  if prep.boss ~= G.BOSSES[1].id or st.trash[prep.mode] == st.week then return nil end
+  st.trash[prep.mode] = st.week
+  local T = G.TRASH
+  local out = { cost = math.min(st.gold, T.cost), skipped = {}, tired = 0 }
+  st.gold = st.gold - out.cost
+  for _, id in ipairs(prep.ids) do
+    local c = byId(st, id)
+    if contains(c.traits, "afk_on_trash") then out.skipped[#out.skipped + 1] = c.name
+    else moraleAdd(c, -T.morale, "trash"); out.tired = out.tired + 1 end
+  end
+  local slot = pick(st, { "weapon", "armor", "trinket" })
+  local names = { weapon = { "Trash-Mob Cleaver" }, armor = { "Gauntlet-Worn Pauldrons" }, trinket = { "Two-Hour Hourglass" } }
+  local it = { name = names[slot][1], slot = slot, lvl = rrange(st, T.item[1], T.item[2]), q = "uncommon", from = "Two Hours of Trash" }
+  if slot == "armor" then it.type = pick(st, { "plate", "mail", "leather", "cloth" }) end
+  it.eligible = copy(prep.ids); it.assign = suggest(st, it, it.eligible)
+  st.pending[#st.pending + 1] = it; out.item = it
+  if rint(st, 100) <= T.fireChance then
+    for _, id in ipairs(prep.ids) do
+      local c = byId(st, id)
+      if c.fire < 2 then c.fire = c.fire + 1; out.fire = c.name; break end
+    end
+  end
+  return out
+end
 function G.Pull(st, prep)
   G.CleanPrep(st, prep)
   local bad = G.Problems(st, prep)
@@ -725,6 +755,7 @@ function G.Pull(st, prep)
   local cost = G.PrepCost(st, prep)
   st.gold = st.gold - cost.gold
   for _, b in ipairs(G.WB_ORDER) do if prep.buffs[b] then st.buffs[b] = true end end
+  local trash = G.Trash(st, prep)
   local seed = seedFor(st, prep)
   st.pulls = st.pulls + 1
   local input = buildInput(st, prep, seed)
@@ -735,7 +766,7 @@ function G.Pull(st, prep)
   local p = st.progress[prep.boss]
   local E = G.ECON
   local out = { boss = prep.boss, mode = prep.mode, result = s.result, run = s, input = input, seed = seed, spent = cost.gold,
-    gold = 0, dkp = 0, loot = {}, benched = {}, repair = 0, quit = {}, morale = {} }
+    gold = 0, dkp = 0, loot = {}, benched = {}, repair = 0, quit = {}, morale = {}, trash = trash }
   p.pulls = p.pulls + 1
   if killed then
     if prep.mode == "normal" then
@@ -1232,7 +1263,7 @@ function G.Keystone(st, prep)
     if slot == "armor" then it.type = pick(st, { "plate", "mail", "leather", "cloth" }) end
     it.eligible = copy(prep.ids); it.assign = suggest(st, it, it.eligible)
     st.pending[#st.pending + 1] = it; out.item = it
-    k.best = math.max(k.best, k.level); k.level = k.level + 1
+    k.best = math.max(k.best, k.level); k.weekBest = math.max(k.weekBest or 0, k.level); k.level = k.level + 1
     out.quests = questEvent(st, "dungeon", { ids = prep.ids })
   else
     k.level = math.max(G.KEY.start, k.level - 1)
@@ -1324,7 +1355,43 @@ function G.Respec(st, id, spec, useTome)
   return c.name .. " is now " .. name .. " (" .. cost .. " gold)."
 end
 
+-- The weekly chest (decided 2026-11-19): at each reset, last week fills it. Your best keystone and your raid
+-- kills each add a choice; pick one. About one week in ten it also offers a Tome of Respec.
+G.CHEST = { keyBase = 52, keyCap = 62, normal = 60, heroic = 68, tomeChance = 10 }
+local function fillChest(st)
+  local C, choices = G.CHEST, {}
+  local function add(name, lvl, from)
+    local slot = pick(st, { "weapon", "armor", "trinket" })
+    local it = { name = name, slot = slot, lvl = lvl, q = "epic", from = "Weekly chest: " .. from }
+    if slot == "armor" then it.type = pick(st, { "plate", "mail", "leather", "cloth" }) end
+    choices[#choices + 1] = it
+  end
+  local wb = st.keystone and st.keystone.weekBest or 0
+  if wb > 0 then add("Vault-Fresh Keepsake", math.min(C.keyCap, C.keyBase + wb), "keystone +" .. wb) end
+  local nk, hk = false, false
+  for _, b in ipairs(G.BOSSES) do local p = st.progress[b.id] if p.normalWeek then nk = true end if p.heroicWeek then hk = true end end
+  if nk then add("Lockout Leftovers", C.normal, "Normal kills") end
+  if hk then add("Ranked Reward Ribbon", C.heroic, "Heroic kills") end
+  if #choices == 0 then st.chest = nil return end
+  st.chest = { week = st.week, items = choices, tome = sideRoll(st, st.week * 313, 100) < C.tomeChance }
+end
+-- Takes choice i from the chest (or "tome"): the item waits for a handout like any other loot.
+function G.OpenChest(st, i)
+  local ch = st.chest
+  if not ch then return { error = "No chest this week." } end
+  st.chest = nil
+  if i == "tome" and ch.tome then st.tomes = (st.tomes or 0) + 1; return { tome = true } end
+  local it = ch.items[tonumber(i)]
+  if not it then return { error = "No such choice." } end
+  it.eligible = {}
+  for k = 1, #st.roster do it.eligible[k] = st.roster[k].id end
+  it.assign = suggest(st, it, it.eligible)
+  st.pending[#st.pending + 1] = it
+  return { item = it }
+end
+
 function G.EndWeek(st)
+  fillChest(st)
   if st.score.kills > 0 or st.score.wipes > 0 then st.bestScore = math.max(st.bestScore, G.heroicScore(st)) end
   st.week = st.week + 1
   for _, c in ipairs(st.roster) do
@@ -1344,7 +1411,7 @@ function G.EndWeek(st)
   for _, e in pairs(st.bonds) do e.week = 0 end
   for _, b in ipairs(G.BOSSES) do local p = st.progress[b.id] p.normalWeek = false; p.heroicWeek = false; p.heroicWipes = 0 end
   st.score = { kills = 0, wipes = 0, rounds = 0 }
-  if st.keystone then st.keystone.dkpWeek = 0 end
+  if st.keystone then st.keystone.dkpWeek = 0; st.keystone.weekBest = 0 end
   G.NewDay(st)
   local msg = "Week " .. st.week .. ". Lockouts reset and benched raiders are back."
   if #quits > 0 then msg = msg .. " Morale got too low: " .. table.concat(quits, " and ") .. " left the guild." end

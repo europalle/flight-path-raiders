@@ -31,7 +31,7 @@ for (let g = 0; g < 25; g++) {
         if (out.result !== 'kill') check('a wipe has a recap lesson', out.lesson && out.lesson.text && !/\{/.test(out.lesson.text), out.lesson);
         for (const l of [out.lesson, out.note]) if (l) check('the recap never gives the answer before two wipes on that lesson', l.tier < 2 || l.wipes >= 2, l);
         if (out.note) check('a kill note has text', out.note.text && !/\{/.test(out.note.text), out.note);
-        check('loot goes to the pending list', (st.pending || []).length === pendBefore + out.loot.length, 'pending');
+        check('loot goes to the pending list (boss loot plus the trash drop)', (st.pending || []).length === pendBefore + out.loot.length + (out.trash ? 1 : 0), 'pending');
         if (mode === 'heroic') {
           const dead = out.run.raid.filter(x => !x.alive).length;
           check('heroic deaths are benched', out.benched.length === dead, [out.benched.length, dead]);
@@ -142,6 +142,17 @@ for (let g = 0; g < 10; g++) {
   check('one call hands out the whole batch', G.lua('#FPR_STATE.pending') === 0, 'all');
   const m1 = G.lua('(function() local t = {} for _, c in ipairs(FPR_STATE.roster) do t[#t + 1] = c.morale end return t end)()');
   check('a batch costs Main-Spec Loot Only at most 3 morale', m1.every((v, i) => v >= m0[i] - 3 - 5), [m0, m1]);
+}
+{ // Trash and the weekly chest (Phase 4, #41).
+  const st = G.newGame(71, 60); const p = G.defaultPrep(st, 'magmadad', 'normal'); p.tactic = 'burn';
+  const o1 = G.pull(st, p);
+  check('the first pull of a lockout runs the trash', o1.trash && o1.trash.item, 'trash');
+  const o2 = G.pull(st, G.defaultPrep(st, 'magmadad', 'normal'));
+  check('the trash runs once per lockout', !o2.trash, 'trash2');
+  G.lua('(function() FPR_STATE.progress.magmadad.normalWeek = true; return 0 end)()'); G.endWeek(st);
+  check('a week with a Normal kill fills the chest', st.chest && st.chest.items.length >= 1, 'chest');
+  const n = G.lua('#FPR_STATE.pending'); G.openChest(st, 1);
+  check('taking a chest item sends it to the handout and empties the chest', !G.lua('FPR_STATE.chest') && G.lua('#FPR_STATE.pending') === n + 1, 'open');
 }
 console.log(`Levelling: level gate after ${Math.min(...lv.runs)}-${Math.max(...lv.runs)} dungeon runs, raid gates after ${Math.min(...lv.gear)}-${Math.max(...lv.gear)}`);
 console.log(`Playtest QA: 25 guilds x 8 weeks, ${pulls} pulls`);

@@ -53,6 +53,7 @@ function P.Hub(st)
     local lp = st.lastPull
     if lp then UI.text(270, 172, "Last pull: " .. g.BOSS[lp.prep.boss].name .. ", " .. (lp.result == "kill" and "kill" or (lp.result .. ", boss at " .. lp.bossPct .. "%")) .. ".", { size = 12.5 }) end
     UI.button(756, 146, 162, 62, "Prep pull", function() B().Go("Prep", { boss = b.id, mode = mode }) end, { kind = "primary", size = 20 })
+    if st.chest then UI.button(756, 214, 162, 30, "Weekly chest!", function() P.Chest() end, { size = 13, tip = "Last week filled it: pick one" }) end
   else
     UI.text(270, 140, "Everything is dead this week.", { head = true, size = 20 })
     UI.text(270, 170, "End the week to reset the lockouts.", { size = 13, col = "muted" })
@@ -341,6 +342,50 @@ function P.KeystoneResult(st, args)
   end
   UI.button(750, 460, 170, 44, "Run it again", function() B().Go("Keystone") end, { size = 15 })
   UI.button(24, 474, 140, 36, "Hub", function() B().Go("Hub") end)
+end
+
+-- ------------------------------------------------------------------ weekly chest (Phase 4, #41)
+function P.Chest()
+  local g = G()
+  local opened = GetTime and GetTime() or 0
+  B().Animate(1.5)
+  B().OpenModal(function(st)
+    local ch = st.chest
+    if not ch then return false end
+    local age = (ns.db.settings.motion == "reduced") and 99 or ((GetTime and GetTime() or 0) - opened)
+    UI.panel(180, 110, 600, 320, "panel", "rule", true)
+    UI.icon(200, 128, 36, "chest")
+    UI.text(246, 126, "The weekly chest", { head = true, size = 22 })
+    UI.text(246, 156, "Last week filled it. Pick one; the rest stays in the vault.", { size = 12, col = "muted" })
+    local opts = {}
+    for i, it in ipairs(ch.items) do opts[#opts + 1] = { key = i, it = it } end
+    if ch.tome then opts[#opts + 1] = { key = "tome" } end
+    local wcard = math.floor((560 - (#opts - 1) * 10) / #opts)
+    for k, o in ipairs(opts) do
+      local x = 200 + (k - 1) * (wcard + 10)
+      local a = math.max(0, math.min(1, (age - 0.3 * k) / 0.35))
+      UI.panel(x, 186, wcard, 170, "row")
+      if o.it then
+        UI.rect(x + 2, 188, wcard - 4, 4, UI.T().rarity[o.it.q] or "accent", a)
+        UI.icon(x + (wcard - 48) / 2, 204 - math.floor((1 - a) * 16), 48, UI.itemIcon(o.it), { alpha = math.max(0.15, a) })
+        UI.text(x + 8, 262, o.it.name, { size = 13, col = UI.T().rarity[o.it.q] or "ink", w = wcard - 16, justify = "CENTER", alpha = a })
+        UI.text(x + 8, 284, "Gear level " .. o.it.lvl .. " · " .. (o.it.slot == "armor" and (UI.title(o.it.type) .. " armor") or UI.title(o.it.slot)), { size = 11.5, col = "muted", w = wcard - 16, justify = "CENTER", alpha = a })
+        UI.text(x + 8, 302, o.it.from:gsub("^Weekly chest: ", "From "), { size = 11.5, col = "muted", w = wcard - 16, justify = "CENTER", alpha = a })
+      else
+        UI.icon(x + (wcard - 48) / 2, 204, 48, "book", { alpha = math.max(0.15, a) })
+        UI.text(x + 8, 262, "Tome of Respec", { size = 13, w = wcard - 16, justify = "CENTER", alpha = a })
+        UI.text(x + 8, 284, "One free respec", { size = 11.5, col = "muted", w = wcard - 16, justify = "CENTER", alpha = a })
+      end
+      UI.button(x + 8, 318, wcard - 16, 32, "Take it", function()
+        local r = g.OpenChest(st, o.key)
+        ns.Audio.Play("assign")
+        if r.error then B().Toast(r.error) elseif r.tome then B().Toast("A Tome of Respec, into the bank.") end
+        B().CloseModal()
+        if r.item then P.LootWindow() end
+      end, { size = 12.5, kind = k == 1 and "primary" or "normal" })
+    end
+    UI.button(640, 380, 120, 36, "Later", function() B().CloseModal() end)
+  end)
 end
 
 -- ------------------------------------------------------------------ dungeon runs (Phase 4, Director 2026-11-28)
