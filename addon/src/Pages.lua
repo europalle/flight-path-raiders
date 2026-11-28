@@ -111,7 +111,7 @@ function P.Hub(st)
     else
       UI.button(484, 286, 220, 40, "They're back! Open the report", function()
         local o = g.Return(st, time())
-        if o then ns.Audio.Play("open"); P.Report(o) end
+        if o then P.Report(o) end
       end, { kind = "primary", size = 13 })
     end
   else
@@ -137,6 +137,7 @@ function P.Hub(st)
     UI.icon(484, y, 14, q.done and "check" or "scroll")
     UI.text(504, y + 1, q.text .. (q.need > 1 and not q.done and (" (" .. q.got .. "/" .. q.need .. ")") or ""), { size = 12, col = q.done and "good" or "ink", w = 330 })
     UI.text(836, y + 1, q.done and "Done" or ("30 g · 2 DKP"), { size = 11.5, col = "muted", w = 100, justify = "RIGHT" })
+    if q.giver then UI.button(480, y - 2, 456, 20, nil, nil, { kind = "row", tip = q.giver }) end
   end
   -- One line under the quests: low morale first, else the latest news.
   local low = {}
@@ -317,6 +318,7 @@ function P.KeystoneResult(st, args)
   local age = (ns.db.settings.motion == "reduced") and 99 or ((GetTime and GetTime() or 0) - args.opened)
   if age < 3 then B().Animate(3) end
   local clear = o.result == "clear"
+  if not args.sounded then args.sounded = true; ns.Audio.Play(clear and "keyclear" or "keyfail") end
   UI.panel(24, 100, 912, 120)
   UI.text(40, 112, clear and ("Cleared! The key goes to +" .. o.next) or ("Failed. The key drops to +" .. o.next), { head = true, size = 24, col = clear and "good" or "bad" })
   local t = math.min(1, age / 1.6)
@@ -335,6 +337,7 @@ function P.KeystoneResult(st, args)
       local won = fgt.result == "kill"
       UI.text(x + 14, 276, won and "Down" or (fgt.result == "enrage" and "Enraged" or "Wiped"), { size = 20, col = won and "good" or "bad", alpha = a })
       UI.text(x + 14, 310, fgt.rounds .. " rounds · " .. fgt.survivors .. " standing", { size = 12.5, alpha = a })
+      if fgt.line then UI.text(x + 14, 338, fgt.line, { size = 11.5, col = "muted", alpha = a, w = 270, wrap = true, h = 30 }) end
     elseif not fgt then
       UI.text(x + 14, 290, "Not reached", { size = 13, col = "muted" })
     end
@@ -389,6 +392,7 @@ function P.Chest()
       end
       UI.button(x + 8, 318, wcard - 16, 32, "Take it", function()
         local r = g.OpenChest(st, o.key)
+        if not r.error then ns.Audio.Play("chest") end
         ns.Audio.Play("assign")
         if r.error then B().Toast(r.error) elseif r.tome then B().Toast("A Tome of Respec, into the bank.") end
         B().CloseModal()
@@ -438,6 +442,7 @@ end
 -- The report when a party comes back: everything at once, then one handout.
 function P.Report(o)
   local g = G()
+  ns.Audio.Play("back")
   local opened = GetTime and GetTime() or 0
   B().Animate(2.5)
   B().OpenModal(function(st)
@@ -447,7 +452,7 @@ function P.Report(o)
     UI.panel(200, 96, 560, 360, "panel", "rule", true)
     UI.icon(220, 114, 34, "chest")
     UI.text(264, 112, "The party is back", { head = true, size = 22 })
-    UI.text(264, 142, o.runs .. (o.runs == 1 and " dungeon run" or " dungeon runs"), { size = 12.5, col = "muted" })
+    UI.text(264, 142, o.runs .. (o.runs == 1 and " dungeon run" or " dungeon runs") .. (o.line and (". " .. o.line) or ""), { size = 12.5, col = "muted", w = 480 })
     local y = 176
     -- Lines arrive one after another, each sliding in.
     local function line(icon, text, col)
@@ -574,7 +579,7 @@ function P.Guild(st, args)
     if cost then
       UI.button(222, y + 10, 82, 32, cost .. " DKP", function()
         local r = g.Build(st, b.id)
-        if r.error then B().Toast(r.error) else ns.Audio.Play("assign"); B().Toast(r.built .. " built!") end
+        if r.error then B().Toast(r.error) else ns.Audio.Play("build"); B().Toast(r.built .. " built! " .. (r.say or "")) end
         B().Render()
       end, { size = 11.5, disabled = not open or st.dkp < cost, tip = not open and "The hall isn't open yet." or st.dkp < cost and "Not enough DKP." or ("Build " .. b.name) })
     end

@@ -1296,13 +1296,13 @@ end
 -- normal play, picked from the pool by the day, each 30 gold (less at low level) and 2 DKP. They're a nudge to
 -- try something different, never extra steps. Raid goals only show up once the roster can raid.
 G.QUESTS = {
-  { id = "dungeon", text = "Clear a dungeon", ev = "dungeon" },
-  { id = "dungeon3", text = "Clear 3 dungeons", ev = "dungeon", need = 3 },
-  { id = "party", text = "Clear a dungeon with a %s in the party", ev = "dungeon", cls = true },
-  { id = "kill", text = "Kill a raid boss", ev = "kill", raid = true },
-  { id = "card", text = "Kill a raid boss on %s", ev = "kill", card = true, raid = true },
-  { id = "clean", text = "Kill a raid boss with nobody dead", ev = "kill", raid = true },
-  { id = "flasks", text = "Pull with the flask cauldron", ev = "pull", raid = true },
+  { id = "dungeon", text = "Clear a dungeon", ev = "dungeon", giver = "Gryphon master: \"Fly them somewhere useful for once.\"" },
+  { id = "dungeon3", text = "Clear 3 dungeons", ev = "dungeon", need = 3, giver = "Innkeeper: \"Three runs and the first round is on me.\"" },
+  { id = "party", text = "Clear a dungeon with a %s in the party", ev = "dungeon", cls = true, giver = "Class trainer: \"Take one of mine along. They need the practice.\"" },
+  { id = "kill", text = "Kill a raid boss", ev = "kill", raid = true, giver = "Raid leader: \"Just one boss. One. I believe in you. Mostly.\"" },
+  { id = "card", text = "Kill a raid boss on %s", ev = "kill", card = true, raid = true, giver = "Strategist: \"Use the card I said. No, the other one.\"" },
+  { id = "clean", text = "Kill a raid boss with nobody dead", ev = "kill", raid = true, giver = "Spirit healer: \"I would like one evening off.\"" },
+  { id = "flasks", text = "Pull with the flask cauldron", ev = "pull", raid = true, giver = "Alchemist: \"My flasks do not drink themselves.\"" },
 }
 local function canRaid(st) return avgLevel(st) >= G.LEVEL.raidGate end
 function G.RollQuests(st)
@@ -1315,7 +1315,7 @@ function G.RollQuests(st)
     while used[i] do i = (i % #pool) + 1 end
     used[i] = true
     local q = pool[i]
-    local qq = { id = q.id, ev = q.ev, need = q.need or 1, got = 0, done = false, text = q.text }
+    local qq = { id = q.id, ev = q.ev, need = q.need or 1, got = 0, done = false, text = q.text, giver = q.giver }
     if q.cls then
       local present = {}
       for _, c in ipairs(st.roster) do if not contains(present, c.cls) then present[#present + 1] = c.cls end end
@@ -1395,7 +1395,8 @@ function G.Return(st, now, force)
   if not e or (now < e.done and not force) then return nil end
   st.expedition = nil
   local first = #st.pending + 1
-  local out = { runs = e.runs, gold = 0, levels = {}, quests = {}, tomes = 0, sold = 0, soldGold = 0, items = {} }
+  local out = { runs = e.runs, gold = 0, levels = {}, quests = {}, tomes = 0, sold = 0, soldGold = 0, items = {},
+    line = G.BACK_LINES[1 + ((e.batch or 1) - 1) % #G.BACK_LINES] }
   local ups = {}
   for r = 1, e.runs do
     local o = G.Dungeon(st, e.ids, G.EXPEDITION.scale)
@@ -1478,6 +1479,27 @@ G.DUNGEONS = {
   { id = "gnomeregret", name = "Gnomeregret", bosses = { "grubbish", "electro_executioner", "thermostatt" } },
   { id = "scarlet", name = "Scarlet Monotony", bosses = { "lockedin", "arcanist_donut", "moanraine" } },
 }
+-- What each dungeon boss says when it goes down, or when the party does (Narrative, #45).
+G.DUNGEON_LINES = {
+  foreman_overtime = { kill = "\"Clocking out. Finally.\"", wipe = "\"Back to work. That includes the dead ones.\"" },
+  captain_greenscreen = { kill = "\"Cut! That's a wrap...\"", wipe = "\"We'll fix it in post.\"" },
+  van_grief = { kill = "\"The treasure is... in the ship. Bye.\"", wipe = "\"Nobody challenges the Brotherhood. Except you, again.\"" },
+  grubbish = { kill = "\"Grubbish... is garbage now.\"", wipe = "\"Finders keepers!\"" },
+  electro_executioner = { kill = "\"Shutting down. Please do not unplug me.\"", wipe = "\"Have you tried turning your raid off and on again?\"" },
+  thermostatt = { kill = "\"Who touched the thermostat?\"", wipe = "\"It's 18 degrees in here and it stays 18 degrees.\"" },
+  lockedin = { kill = "\"Release the hounds! Hounds? Hello?\"", wipe = "\"Good boys. Very good boys.\"" },
+  arcanist_donut = { kill = "\"I only wanted the sprinkles...\"", wipe = "\"Arcane power! And a glaze.\"" },
+  moanraine = { kill = "\"Whitemayo! Raise me! ...Whitemayo?\"", wipe = "\"Arise, my champion. Again. Please.\"" },
+}
+-- The party coming home from an expedition (Narrative, #45): one line per batch, picked by the batch number.
+G.BACK_LINES = {
+  "A bit singed and very pleased with themselves.",
+  "Someone is wearing a new hat and won't say where it came from.",
+  "The tank wants to talk about the healer. Later.",
+  "They brought stories nobody asked for.",
+  "No regrets, one missing boot.",
+  "The rogue swears the chest was empty when he found it.",
+}
 G.AFFIX_BASE = { "fortified", "tyrannical" }
 G.AFFIX_WEEKLY = { "peer_pressure", "tilted", "floor_is_lava", "orbs", "bleeding_edge", "lag_spike", "summoning_stone" }
 G.AFFIX_TEXT = {
@@ -1546,7 +1568,9 @@ function G.Keystone(st, prep)
     local s = G.Summary(ns.Simulate(input))
     out.rounds = out.rounds + s.rounds
     local rec = ns.Replay and ns.Replay.Encode(input, { result = s.result, rounds = s.rounds, checksum = s.checksum, engine = s.engine }) or nil
-    out.fights[i] = { id = boss, boss = ns.Data.BOSSES[boss].name, result = s.result, rounds = s.rounds, survivors = s.survivors, checksum = s.checksum, rec = rec }
+    local ln = G.DUNGEON_LINES[boss] or {}
+    out.fights[i] = { id = boss, boss = ns.Data.BOSSES[boss].name, result = s.result, rounds = s.rounds, survivors = s.survivors, checksum = s.checksum, rec = rec,
+      line = (s.result == "kill") and ln.kill or ln.wipe }
     if s.result ~= "kill" then ok = false; break end
   end
   if ok and out.rounds > G.KEY.maxRounds then ok = false; out.timeout = true end
@@ -1742,12 +1766,12 @@ end
 -- Bought with DKP, permanent. Every building waits until the roster averages level 60 and has killed its first
 -- Normal raid boss. The Guild Bank is a building too (design doc 4.3).
 G.HALL = {
-  { id = "barracks", name = "Barracks", text = "+5 roster slots", costs = { 90, 220 } },
-  { id = "tavern", name = "Tavern", text = "One more recruit on offer", costs = { 70, 180 } },
-  { id = "bank", name = "Guild Bank", text = "16 slots for spare gear and tomes, plus a 5-item mailbox", costs = { 150 } },
-  { id = "dummy", name = "Training Dummy", text = "Simulate a pull with no consequences, once a day", costs = { 130 } },
-  { id = "warroom", name = "War Room", text = "A second tactic card on Normal pulls; both work at 60%", costs = { 180 } },
-  { id = "trophy", name = "Trophy Hall", text = "Shows your best kills and titles to visiting guildies", costs = { 50 } },
+  { id = "barracks", name = "Barracks", text = "+5 roster slots", costs = { 90, 220 }, say = "Bunk beds. Everyone wants the top one." },
+  { id = "tavern", name = "Tavern", text = "One more recruit on offer", costs = { 70, 180 }, say = "The Tavern opens. The ale is warm and the recruits are hopeful." },
+  { id = "bank", name = "Guild Bank", text = "16 slots for spare gear and tomes, plus a 5-item mailbox", costs = { 150 }, say = "The Guild Bank opens. Rule one: no withdrawals for alts." },
+  { id = "dummy", name = "Training Dummy", text = "Simulate a pull with no consequences, once a day", costs = { 130 }, say = "The Training Dummy is up. It has already outlived three tanks." },
+  { id = "warroom", name = "War Room", text = "A second tactic card on Normal pulls; both work at 60%", costs = { 180 }, say = "The War Room is ready. There is a whiteboard. Nobody can find the markers." },
+  { id = "trophy", name = "Trophy Hall", text = "Shows your best kills and titles to visiting guildies", costs = { 50 }, say = "The Trophy Hall opens. Most of the plaques are about wipes." },
 }
 G.HALL_BY = {}
 for _, b in ipairs(G.HALL) do G.HALL_BY[b.id] = b end
@@ -1771,7 +1795,9 @@ function G.Build(st, id)
   st.dkp = st.dkp - cost; st.hall[id] = (st.hall[id] or 0) + 1
   if id == "bank" then st.bank = st.bank or { items = {}, tabs = 1, mail = {} } end
   G.Achieve(st, "builder")
-  return { built = G.HALL_BY[id].name, level = st.hall[id] }
+  st.news[#st.news + 1] = G.HALL_BY[id].say
+  while #st.news > 20 do table.remove(st.news, 1) end
+  return { built = G.HALL_BY[id].name, level = st.hall[id], say = G.HALL_BY[id].say }
 end
 
 -- ---------------------------------------------------------------- the Guild Bank and mailbox (design doc 4.3)

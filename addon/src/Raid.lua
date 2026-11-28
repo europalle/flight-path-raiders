@@ -460,7 +460,7 @@ function P.Results(st, args)
     { kind = "primary", size = 20, disabled = #g.Problems(st, args.prep) > 0, tip = g.Problems(st, args.prep)[1] })
   UI.button(758, 466, 110, 50, "Change plan", function() B().Go("Prep", { boss = out.boss, mode = out.mode, prep = args.prep }) end, { size = 13 })
   UI.button(876, 466, 60, 50, "Hub", function() B().Go("Hub") end, { size = 13 })
-  if not args.sounded then args.sounded = true; ns.Audio.Play(kill and "kill" or "wipe") end
+  if not args.sounded then args.sounded = true; ns.Audio.Play((#(out.achievements or {}) > 0) and "achieve" or (kill and "kill" or "wipe")) end
   if #out.loot > 0 and not args.lootShown then args.lootShown = true; ns.Audio.Play("loot"); P.LootWindow() end
 end
 

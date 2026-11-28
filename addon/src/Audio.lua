@@ -19,6 +19,13 @@ Audio.CUES = {
   wipe     = { "IG_QUEST_FAILED", "IG_PLAYER_INVITE_DECLINE" },
   loot     = { "LOOT_WINDOW_COIN_SOUND" },
   assign   = { "IG_BACKPACK_COIN_SELECT", "LOOT_WINDOW_COIN_SOUND" },
+  -- Phase 4 (#45)
+  build    = { "ITEM_REPAIR", "IG_BACKPACK_COIN_SELECT" },
+  back     = { "IG_QUEST_LIST_COMPLETE", "READY_CHECK" },
+  chest    = { "IG_BACKPACK_OPEN", "LOOT_WINDOW_COIN_SOUND" },
+  achieve  = { "LEVELUPSOUND", "LEVEL_UP" },
+  keyclear = { "IG_QUEST_LIST_COMPLETE", "LEVELUPSOUND" },
+  keyfail  = { "IG_QUEST_FAILED", "IG_PLAYER_INVITE_DECLINE" },
 }
 Audio.played = {}  -- the last cues, newest last (for the headless tests)
 

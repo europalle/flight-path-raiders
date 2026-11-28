@@ -2,6 +2,10 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.1-alpha (2026-11-28)
+
+- Words and sounds for the new activities: every dungeon boss has a line when it goes down (or the party does) on the keystone result; the expedition report opens with a line about the trip; each hall building says something when it goes up; daily quests show who asked (hover). New sounds for building, the party coming home, the weekly chest, achievements and keystone results.
+
 ## 0.9.0-alpha (2026-11-28)
 
 - Economy pass from a season bot that plays 10 weeks from level 10: dungeon runs paid far too much for 30 seconds. A run now brings a twentieth of a dungeon's gold, experience and drops (10 runs still take 5 minutes). An hour in the air earns about 600 gold.

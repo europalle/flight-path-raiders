@@ -25,7 +25,7 @@ toc = f"""## Interface: 16001
 ## Title: Flight Path Raiders
 ## Notes: Run a 10-player raid team on your flight paths.
 ## Author: Bubbi
-## Version: 0.9.0-alpha (engine {version})
+## Version: 0.9.1-alpha (engine {version})
 ## SavedVariables: FlightPathRaidersDB
 
 """ + "\n".join(files) + "\n"
