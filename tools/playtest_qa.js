@@ -22,7 +22,7 @@ for (let g = 0; g < 25; g++) {
         const pr = G.defaultPrep(st, b.id, mode); pr.tactic = b.card; pr.cons = { food: true, elixirs: st.gold > 200, flasks: st.gold > 300 };
         const goldBefore = st.gold; const pendBefore = (st.pending || []).length; const p = st.progress[b.id]; const firstWeek = !p.normalWeek;
         const out = G.pull(st, pr);
-        if (out.error) { check('only a dead Heroic boss, an empty purse or no raiders stops a pull', (mode === 'heroic' && p.heroicWeek) || /gold|raider/.test(out.error), out.error); break; }
+        if (out.error) { check('only a dead Heroic boss, an empty purse, no raiders, the Heroic gear gate or a catch-up run stops a pull', (mode === 'heroic' && p.heroicWeek) || /gold|raider|gear level|catch-up/.test(out.error), out.error); break; }
         pulls++;
         check('gold never negative', st.gold >= 0, st.gold);
         check('the build runs the current engine', out.run.engine === ENGINE, [out.run.engine, ENGINE]);
@@ -153,6 +153,23 @@ for (let g = 0; g < 10; g++) {
   check('a week with a Normal kill fills the chest', st.chest && st.chest.items.length >= 1, 'chest');
   const n = G.lua('#FPR_STATE.pending'); G.openChest(st, 1);
   check('taking a chest item sends it to the handout and empties the chest', !G.lua('FPR_STATE.chest') && G.lua('#FPR_STATE.pending') === n + 1, 'open');
+}
+{ // Attunements, Mythic and Onyxiety (Phase 4, #41).
+  const st = G.newGame(81);
+  check('a new guild is not attuned: no Heroic, no Onyxiety', !G.lua('FPR_ENGINE.Game.attuned(FPR_STATE, "molten")') && !G.lua('FPR_ENGINE.Game.unlocked(FPR_STATE, "onyxiety", "normal")'), 'att');
+  G.lua('(function() local G = FPR_ENGINE.Game G.attuneEvent(FPR_STATE, "key", { dungeon = "scarlet", level = 2 }) G.attuneEvent(FPR_STATE, "key", { dungeon = "deadlines", level = 3 }) return 0 end)()');
+  check('keystone steps move the Molten Bore chain to the talking step', G.lua('FPR_STATE.attune.molten.step') === 3, G.lua('FPR_STATE.attune.molten.step'));
+  G.lua('(function() local G = FPR_ENGINE.Game G.AttuneTalk(FPR_STATE, "molten") G.attuneEvent(FPR_STATE, "kill", { boss = "magmadad", mode = "normal" }) return 0 end)()');
+  check('talking and a Normal Magmadad kill finish it', G.lua('FPR_STATE.attune.molten.done') === true, 'done');
+  const m = G.newGame(82, 60);
+  G.lua('(function() for _, b in ipairs(FPR_ENGINE.Game.BOSSES) do FPR_STATE.progress[b.id].normalKills = 1 end FPR_STATE.progress.ragnaroast.heroicKills = 1 for _, c in ipairs(FPR_STATE.roster) do for _, sl in ipairs({"weapon","armor","trinket"}) do c.gear[sl].lvl = 70 end end return 0 end)()');
+  check('Mythic opens after a Heroic Ragnaroast kill', G.lua('FPR_ENGINE.Game.unlocked(FPR_STATE, "magmadad", "mythic")') === true, 'myth');
+  let ended = false;
+  for (let i = 0; i < 12 && !ended; i++) { const p = G.defaultPrep(m, 'magmadad', 'mythic'); p.tactic = 'stack'; p.cons = { food: false, elixirs: false, flasks: false }; const o = G.pull(m, p); if (o.error) break; ended = !!o.runEnded; }
+  if (ended) check('after a full wipe the Mythic run is over for the week', !!G.pull(m, G.defaultPrep(m, 'magmadad', 'mythic')).error, 'ended');
+  const o = G.newGame(83, 60); const op = G.defaultPrep(o, 'onyxiety', 'normal'); op.tactic = 'spread';
+  const r = G.pull(o, op);
+  check('Onyxiety can be pulled by an attuned guild', !r.error && (r.result === 'kill' || r.result === 'wipe' || r.result === 'enrage'), r.error);
 }
 console.log(`Levelling: level gate after ${Math.min(...lv.runs)}-${Math.max(...lv.runs)} dungeon runs, raid gates after ${Math.min(...lv.gear)}-${Math.max(...lv.gear)}`);
 console.log(`Playtest QA: 25 guilds x 8 weeks, ${pulls} pulls`);

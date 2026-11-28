@@ -199,6 +199,48 @@ M.frown = { key = "frown", after_melee = function(F)
   for i = 1, #list do F.damage(list[i], amt, 68, false, true) end
 end }
 
+-- Onyxiety: phases by round. Ground: cleave on the Front zone. Air: a breath on one zone (everyone on Stack).
+-- Ground again: whelps once, and a fear on one zone every few rounds unless the raid has a priest or a shaman.
+M.onyx = { key = "air_from", start = function(F)
+  local B = F.boss_def
+  if F.round == B.air_from then F.log(80, 0, 0, F.boss.name .. " takes off. \"Okay. Okay. Breathe. Not you. Me.\"") end
+  if F.round == B.air_to + 1 then
+    F.log(81, B.whelps, 0, F.boss.name .. " lands, and her whelps pour out of the cave.")
+    F.spawn_adds(B.whelps, B.add_hp)
+  end
+  if F.round > B.air_to and (F.round - B.air_to) % B.fear_every == 1 then
+    local zone = F.D.ZONES[F.rng:int(4)]
+    if F.has["priest"] or F.has["shaman"] then
+      F.log(82, 0, 1, "She tries to fear the " .. zone .. " zone. Fear Ward holds.")
+    else
+      local list = F.alive_in(zone)
+      for i = 1, #list do list[i].skip_from, list[i].skip_to = F.round, F.round + F.boss_def.fear_rounds - 1 end
+      F.log(82, #list, 0, "She fears the " .. zone .. " zone. They run around screaming for " .. F.boss_def.fear_rounds .. " rounds.")
+    end
+  end
+end, after_melee = function(F)
+  local B = F.boss_def
+  local air = F.round >= B.air_from and F.round <= B.air_to
+  if not air then
+    local list = F.alive_in("front")
+    local amt = F.boss_hit(pm(B.cleave, F.mode_dmg))
+    for i = 1, #list do F.damage(list[i], amt, 83, false) end
+    return
+  end
+  -- Spread: one zone. Stack: everyone. Any other card: the breath catches the next zone over too.
+  local stacked = F.inputs.tactic == "stack"
+  local zi = F.rng:int(4)
+  local zone = F.D.ZONES[zi]
+  local list = stacked and F.alive_in(nil) or F.alive_in(zone)
+  if not stacked and F.inputs.tactic ~= "spread" then
+    local more = F.alive_in(F.D.ZONES[(zi % 4) + 1])
+    for i = 1, #more do list[#list + 1] = more[i] end
+  end
+  local amt = F.boss_hit(pm(stacked and B.breath_stack or B.breath, F.mode_dmg))
+  F.log(84, #list, 0, stacked and "Deep Breath on the whole stacked raid." or (F.inputs.tactic == "spread" and ("Deep Breath sweeps the " .. zone .. " zone.") or ("Deep Breath sweeps the " .. zone .. " zone and the one next to it.")))
+  for i = 1, #list do F.damage(list[i], amt, 84, true) end
+end }
+
 -- A pack of trash with the boss (dungeon bosses): spawned at the pull, no revives.
 M.pack = { key = "pack", start = function(F)
   local B = F.boss_def
@@ -248,9 +290,9 @@ end }
 
 -- The order each phase runs its mechanics in.
 local PHASES = {
-  start = { "submerge", "pups", "interns", "curse", "pack", "orbs" },
+  start = { "submerge", "pups", "interns", "curse", "pack", "orbs", "onyx" },
   before_melee = { "throw" },
-  after_melee = { "splash", "bomb", "volley", "frown", "floor_is_lava" },
+  after_melee = { "splash", "bomb", "volley", "frown", "floor_is_lava", "onyx" },
   hit_add = { "interns" },
   round_end = { "pups", "orbs", "bleeding_edge" },
 }

@@ -5,7 +5,7 @@
 local _, ns = ...
 if not ns then ns = FPR_ENGINE or {}; FPR_ENGINE = ns end  -- in WoW the addon's private table; in tests a global
 
-ns.ENGINE_VERSION = 11  -- 11: keystones (key level, affixes, dungeon bosses); 10: traits and morale; 9: Normal per boss, softer card checks; 8: input checks, gear band in the engine, stronger checksum, moments only in Normal (7: per-character gear, frames)
+ns.ENGINE_VERSION = 12  -- 12: Onyxiety; 11: keystones (key level, affixes, dungeon bosses); 10: traits and morale; 9: Normal per boss, softer card checks; 8: input checks, gear band in the engine, stronger checksum, moments only in Normal (7: per-character gear, frames)
 
 local floor = math.floor
 local function idiv(a, b) return floor(a / b) end

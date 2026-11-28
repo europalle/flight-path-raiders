@@ -58,19 +58,24 @@ function P.Hub(st)
     UI.text(270, 140, "Everything is dead this week.", { head = true, size = 20 })
     UI.text(270, 170, "End the week to reset the lockouts.", { size = 13, col = "muted" })
   end
-  -- Raids: every boss, both modes.
+  -- Raids: every boss, every mode; Onyxiety's Lair on its own row (Phase 4).
   UI.text(24, 262, "The Molten Bore", { head = true, size = 16 })
-  for i, bb in ipairs(g.BOSSES) do
+  local MODE_SHORT = { normal = "N", heroic = "H", mythic = "M" }
+  for i, bb in ipairs(g.RAID_BOSSES) do
     local y = 286 + (i - 1) * 40
     UI.panel(24, y, 440, 34, "row")
-    UI.text(36, y + 10, bb.name, { size = 13 })
-    UI.text(190, y + 11, bossState(st, bb), { size = 11.5, col = "muted" })
+    UI.text(36, y + 10, bb.name, { size = 13, w = 150 })
+    UI.text(190, y + 11, bb.raid or bossState(st, bb), { size = 11.5, col = "muted", w = 136 })
     local p = st.progress[bb.id]
-    for k, m in ipairs({ "normal", "heroic" }) do
+    for k, m in ipairs({ "normal", "heroic", "mythic" }) do
       local open = g.unlocked(st, bb.id, m)
-      local done = m == "heroic" and p.heroicWeek
-      local tip = not open and (m == "heroic" and "Kill Ragnaroast on Normal, then the bosses in order each week." or "Kill the boss before it first.") or done and "Dead on Heroic until the weekly reset." or nil
-      UI.button(330 + (k - 1) * 66, y + 3, 60, 28, m == "normal" and "Normal" or "Heroic", function() B().Go("Prep", { boss = bb.id, mode = m }) end,
+      local done = p and p[m .. "Week"] and m ~= "normal"
+      local tip = not open and ((bb.id == "onyxiety" and not g.attuned(st, "onyxiety")) and "Finish her attunement (Journal)."
+        or (m ~= "normal" and not g.attuned(st, "molten")) and "Finish the Molten Bore attunement (Journal)."
+        or m == "heroic" and "Kill Ragnaroast on Normal, then the bosses in order each week."
+        or m == "mythic" and "Kill Ragnaroast on Heroic first. A full wipe ends the Mythic run for the week."
+        or "Kill the boss before it first.") or done and ("Dead on " .. g.MODES[m].label .. " until the weekly reset.") or g.MODES[m].label
+      UI.button(330 + (k - 1) * 46, y + 3, 42, 28, MODE_SHORT[m], function() B().Go("Prep", { boss = bb.id, mode = m }) end,
         { size = 11.5, disabled = not open or done, tip = tip })
     end
   end
@@ -545,13 +550,49 @@ function P.Tavern(st)
   UI.text(48, 498.5, "Roster " .. #st.roster .. " / 15. Hired raiders start at morale 70 and count as new for 2 weeks. Hover a trait for what it does.", { size = 11.5, col = "muted" })
 end
 
+-- ------------------------------------------------------------------ attunements (Phase 4, #41)
+function P.Attunements(st)
+  local g = G()
+  UI.panel(24, 136, 912, 388, nil, nil, true)
+  UI.text(44, 150, "Attunements", { head = true, size = 22 })
+  UI.text(44, 180, "Each chain attunes the guild once. Every raider then needs one catch-up dungeon run (a dungeon party or a keystone) before their first ranked pull.", { size = 12, col = "muted", w = 860 })
+  for k, id in ipairs(g.ATTUNE_ORDER) do
+    local ch, a = g.ATTUNE[id], st.attune and st.attune[id] or { step = 99, got = 0, done = true }
+    local x = 44 + (k - 1) * 446
+    UI.text(x, 214, ch.name .. (a.done and " · attuned" or ""), { head = true, size = 17, col = a.done and "good" or "ink" })
+    for i, step in ipairs(ch.steps) do
+      local y = 244 + (i - 1) * 42
+      local done = a.done or i < a.step
+      local now = not a.done and i == a.step
+      UI.panel(x, y, 430, 36, now and "row" or "panel", now and "accent" or "rule")
+      UI.icon(x + 8, y + 10, 16, done and "check" or (now and "scroll" or "lock"))
+      UI.text(x + 32, y + 10, step.text .. ((now and (step.need or 1) > 1) and (" (" .. a.got .. "/" .. step.need .. ")") or ""), { size = 12, col = done and "muted" or "ink", w = now and step.ev == "talk" and 300 or 390 })
+      if now and step.ev == "talk" then
+        UI.button(x + 340, y + 4, 84, 28, "Talk", function()
+          local r = g.AttuneTalk(st, id)
+          if r[1] then B().Toast(r[1].say or "Done."); if r[1].finished then B().Toast("Attuned: " .. r[1].finished .. "!") end end
+          ns.Audio.Play("assign"); B().Render()
+        end, { kind = "primary", size = 12 })
+      end
+    end
+  end
+  local behind = {}
+  for _, c in ipairs(st.roster) do if not c.caught then behind[#behind + 1] = c.name end end
+  if #behind > 0 then UI.text(44, 500, "Still need a catch-up dungeon run: " .. table.concat(behind, ", "), { size = 12, w = 860 }) end
+end
+
 -- ------------------------------------------------------------------ journal
 local function stripFill(s) return (string.gsub(s, "{%w+}", "...")) end
 function P.Journal(st, args)
   local g = G()
-  local sel = g.BOSS[args.boss or "magmadad"]
-  UI.text(24, 104, "The Molten Bore", { head = true, size = 20 })  -- layout follows ux/hifi/journal-*.svg
-  for i, b in ipairs(g.BOSSES) do
+  local view = args.view or ((args.boss == "onyxiety") and "onyx" or "molten")
+  local sel = g.BOSS[args.boss or (view == "onyx" and "onyxiety" or "magmadad")]
+  -- Three views (Phase 4): the Molten Bore, Onyxiety's Lair, and the attunement chains.
+  for k, v in ipairs({ { "molten", "Molten Bore" }, { "onyx", "Onyxiety" }, { "attune", "Attunements" } }) do
+    UI.button(24 + (k - 1) * 86, 100, 82, 28, v[2], function() B().Go("Journal", { view = v[1] }) end, { size = 11.5, kind = view == v[1] and "selected" or "normal" })
+  end
+  if view == "attune" then return P.Attunements(st) end
+  for i, b in ipairs(view == "onyx" and { g.ONYX } or g.BOSSES) do
     local y = 136 + (i - 1) * 76
     local seen = st.progress[b.id].pulls > 0
     local found, total = 0, #b.abilities
@@ -570,7 +611,7 @@ function P.Journal(st, args)
   bossArt(306, 118, 170, 120, b)
   UI.text(492, 122, b.name, { head = true, size = 24 })
   local p = st.progress[b.id]
-  UI.text(492, 156, "Boss " .. b.index .. " of 5 · pulled " .. p.pulls .. (p.pulls == 1 and " time · " or " times · ") .. p.normalKills .. " Normal and " .. p.heroicKills .. " Heroic kills", { size = 12, col = "muted", w = 430 })
+  UI.text(492, 156, (b.raid and b.raid or ("Boss " .. b.index .. " of 5")) .. " · pulled " .. p.pulls .. (p.pulls == 1 and " time · " or " times · ") .. p.normalKills .. " Normal and " .. p.heroicKills .. " Heroic kills", { size = 12, col = "muted", w = 430 })
   UI.text(492, 179.5, b.pull, { size = 12.5, w = 430 })
   local fam = 0
   if #st.roster > 0 then
@@ -651,7 +692,7 @@ function P.Settings(st, args)
     UI.button(440, 232, 150, 36, "Reset to centre", function() s.point = nil; B().ApplyPosition() end, { size = 12.5 })
     playback(288)
     heading(452, "Checks")
-    label(486, "Self-test", "18 golden fights, here")
+    label(486, "Self-test", "Every golden fight, here")
     UI.button(440, 466, 150, 38, "Run self-test", function() ns.SelfTestRun(); B().Render() end, { size = 13 })
     if ns.lastSelfTest then UI.text(602, 474, ns.lastSelfTest, { size = 12, col = ns.lastSelfTestOk and "good" or "bad", w = 210 }) end
   elseif section == "Playback" then

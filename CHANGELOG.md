@@ -2,6 +2,14 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.6.0-alpha (2026-11-28)
+
+- Attunements: a new guild earns Heroic through the Molten Bore chain (a Scarlet keystone, a +3 keystone for the Core Shard, a word with a nervous dwarf, Normal Magmadad) and Onyxiety's Lair through its own six steps. Journal, Attunements shows both, with a Talk button for the talking steps. Every raider also needs one catch-up dungeon run before ranked raids. Guilds from older builds count as attuned.
+- Heroic now needs average gear level 58 as well.
+- Mythic: opens after a Heroic Ragnaroast kill; gear level 66, the 68-80 band, gear level 72-78 loot, and a full wipe ends the run for the week. The hub has N, H and M buttons per boss.
+- Onyxiety's Lair: Broodmother Onyxiety, her own lockout, drawn in-house. Cleave on the ground, Deep Breath from round 7 to 12 (Spread: one zone; Stack: everyone), fear after she lands unless a priest or shaman is along, then whelps. Engine 12.
+- Keystone fights are now part of replay records (key level and affixes).
+
 ## 0.5.3-alpha (2026-11-28)
 
 - Two Hours of Trash: the first pull of each lockout (per mode) runs the trash gauntlet first: 10 gold, -2 morale for everyone except AFK on Trash, one piece of trash loot, and sometimes a Fire Whelp piece. Results say what happened.

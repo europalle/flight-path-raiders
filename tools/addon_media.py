@@ -110,7 +110,7 @@ def export(out_dir):
     # Bosses without a drawing yet show their initial; the scene appears as soon as the PNG is added.
     import glob
     bosses = []
-    for bid in ("magmadad", "baron", "lucifrown", "majordomo", "ragnaroast"):
+    for bid in ("magmadad", "baron", "lucifrown", "majordomo", "ragnaroast", "onyxiety"):
         found = sorted(glob.glob(os.path.join(ROOT, "art/kit/bosses", f"F*-{bid}.png")))
         if not found: continue
         cave = Image.open(os.path.join(ROOT, "art/source/gemini/G1.jpeg")).convert("RGB")

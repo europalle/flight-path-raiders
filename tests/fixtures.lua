@@ -32,7 +32,18 @@ for i = 1, #standard do
 end
 local bonds = {}
 for a = 1, 10 do for b = a + 1, 10 do bonds[#bonds + 1] = { a = a, b = b, v = (a * 7 + b * 3) % 21 } end end
+local party = { standard[1], standard[3], standard[6], standard[7], standard[9] }
 ns.Fixtures = {
+  -- engine 11-12: keystones with affixes, and Onyxiety
+  { boss="van_grief", mode="keystone", key=6, affixes={"tyrannical","floor_is_lava"}, seed=606, tactic="spread", gl=60, raid=party, consumables={}, buffs={} },
+  { boss="moanraine", mode="keystone", key=9, affixes={"fortified","orbs"}, seed=909, tactic="burn", gl=62, raid=party, consumables={}, buffs={} },
+  { boss="thermostatt", mode="keystone", key=4, affixes={"tyrannical","bleeding_edge"}, seed=404, tactic="playsafe", gl=58, raid=party, consumables={}, buffs={} },
+  { boss="grubbish", mode="keystone", key=3, affixes={"fortified","peer_pressure"}, seed=303, tactic="stack", gl=58, raid=party, consumables={}, buffs={} },
+  { boss="lockedin", mode="keystone", key=5, affixes={"tyrannical","lag_spike"}, seed=505, tactic="spread", gl=60, raid=party, consumables={}, buffs={} },
+  { boss="electro_executioner", mode="keystone", key=7, affixes={"fortified","summoning_stone"}, seed=707, tactic="burn", gl=60, raid=party, consumables={}, buffs={} },
+  { boss="captain_greenscreen", mode="keystone", key=2, affixes={"tyrannical","tilted"}, seed=202, tactic="spread", gl=56, raid=party, consumables={}, buffs={} },
+  { boss="onyxiety", mode="normal", seed=1313, tactic="spread", gl=60, raid=standard, consumables={food=true}, buffs={} },
+  { boss="onyxiety", mode="heroic", seed=1414, tactic="stack", gl=65, raid=veteran, consumables={food=true,elixirs=true,flasks=true}, buffs={} },
   { boss="ragnaroast", mode="normal", seed=12345, tactic="spread", gl=60, raid=standard, consumables={food=true}, buffs={} },
   { boss="ragnaroast", mode="heroic", seed=777, tactic="stack", gl=65, raid=standard, consumables={food=true,elixirs=true}, buffs={dragonslayer=true} },
   { boss="ragnaroast", mode="mythic", seed=42, tactic="burn", gl=74, raid=standard, consumables={food=true,elixirs=true,flasks=true}, buffs={songbloom=true,warchief=true} },

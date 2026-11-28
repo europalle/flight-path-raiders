@@ -45,6 +45,7 @@ function Core.Guild()
     ns.db.guild = ns.Game.NewGame(((time and time()) or 1) % 2147483646 + 1)
     ns.db.dayKey = dayKey()
   end
+  ns.Game.Upgrade(ns.db.guild)
   local k = dayKey()
   if ns.db.dayKey ~= k then
     if ns.db.dayKey then ns.Game.NewDay(ns.db.guild) end

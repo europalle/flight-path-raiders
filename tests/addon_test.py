@@ -136,6 +136,7 @@ heroic = L.eval("""function()
   for seed = 1, 30 do
     local st = G.NewGame(4242 + seed, { level = 60 })
     for _, b in ipairs(G.BOSSES) do st.progress[b.id].normalKills = 1 end
+    for _, c in ipairs(st.roster) do for _, sl in ipairs({ "weapon", "armor", "trinket" }) do c.gear[sl].lvl = 60 end end  -- Heroic needs gear level 58
     FlightPathRaidersDB.guild = st
     B.Go("Prep", { boss = "magmadad", mode = "heroic" }); local prep = B.args.prep; prep.tactic = "spread"
     local out = G.Pull(st, prep)
@@ -144,10 +145,11 @@ heroic = L.eval("""function()
       B.Go("Results", { out = out, prep = prep }); B.CloseModal()
       local p2 = G.Problems(st, prep)
       if #p2 > 0 then return false, p2[1] end
+      local before = {}
+      for _, c in ipairs(st.roster) do if c.benched then before[c.name] = true end end
       local out2 = G.Pull(st, prep)
       if out2.error then return false, out2.error end
-      for _, id in ipairs(prep.ids) do if G.byId(st, id).benched and out2.input then
-        for _, c in ipairs(out2.input.raid) do if c.name == G.byId(st, id).name then return false, "benched raider pulled" end end end end
+      for _, c in ipairs(out2.input.raid) do if before[c.name] then return false, "benched raider pulled" end end
       return true, #out.benched .. " benched, pulled again with " .. #out2.input.raid
     end
   end
@@ -261,6 +263,15 @@ pend0 = L.eval("#FlightPathRaidersDB.guild.pending")
 press("Take it")
 check("taking a choice empties the chest and hands the item to the loot window", L.eval("FlightPathRaidersDB.guild.chest == nil") and L.eval("#FlightPathRaidersDB.guild.pending") == pend0 + 1)
 L.execute("FPR_NS.Board.CloseModal(); FPR_NS.Board.Go('Hub')")
+slash("")
+# Attunements (Phase 4): a new guild isn't attuned; the Journal shows the chains and the talking step works.
+slash("")
+L.execute("FlightPathRaidersDB.guild = FPR_NS.Game.NewGame(95); FPR_NS.Board.Go('Journal', { view = 'attune' })")
+check("a new guild starts unattuned and the Journal shows both chains", L.eval("not FPR_NS.Game.attuned(FlightPathRaidersDB.guild, 'molten')") and "The Molten Bore" in text() and "Onyxiety's Lair" in text())
+L.execute("local a = FlightPathRaidersDB.guild.attune.molten a.step = 3; FPR_NS.Board.Render()")
+press("Talk")
+check("the talking step moves the chain on", L.eval("FlightPathRaidersDB.guild.attune.molten.step") == 4)
+L.execute("FPR_NS.Board.Go('Hub')")
 slash("")
 # Keystones (Phase 4): from the hub, pick a dungeon, start the key, see the result.
 slash("")

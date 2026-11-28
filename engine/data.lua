@@ -141,6 +141,14 @@ D.BOSSES = {
   },
 }
 
+-- Broodmother Onyxiety (design doc 6.2, Onyxiety's Lair, engine 12). Three phases: on the ground she cleaves
+-- the Front zone (armour matters); in the air (rounds 7-12) her breath sweeps one zone a round, and on Stack it
+-- hits everyone; back on the ground she fears a zone every 4 rounds (a priest or a shaman stops it) and whelps
+-- join. Favours Spread. TUNING ASSUMPTIONS, first pass 2026-11-28: Normal on Spread about 90% at GL 58;
+-- Heroic on Spread about 45% at GL 64 with elixirs and flasks; wrong cards 0-25%.
+D.BOSSES.onyxiety = { name = "Broodmother Onyxiety", hp = 9600, melee = 560, cleave = 320, air_from = 7, air_to = 12, breath = 760,
+  breath_stack = 550, fear_every = 4, fear_rounds = 2, whelps = 4, add_hp = 380, add_hit = 120, add_name = "a whelp", normal_hp = 1000, normal_dmg = 1200 }
+
 -- Dungeon bosses for keystones (design doc 7, engine 11). Five characters, so smaller numbers than the raid.
 -- Each reuses a raid mechanic field or a pack of trash. TUNING ASSUMPTIONS, first pass 2026-11-28.
 D.DUNGEON_BOSSES = {

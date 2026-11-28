@@ -48,7 +48,8 @@ G.ECON = {
   -- Respec price per character, rising each time (design doc 4.3.1): about 10 and 30 minutes, then 1, 2 and 4 hours
   -- of play at level 60. One step back for each week without a respec. A Tome of Respec makes one free.
   respecSteps = { 100, 300, 600, 1200, 2400 }, tomeChance = 2,
-  normalLoot = { 56, 62 }, heroicLoot = { 64, 70 }, heroicBand = { 60, 70 }, startGear = { 52, 56 },
+  normalLoot = { 56, 62 }, heroicLoot = { 64, 70 }, heroicBand = { 60, 70 }, mythicLoot = { 72, 78 }, mythicBand = { 68, 80 },
+  mythicKill = { gold = 90, dkp = 25 }, heroicGear = 58, mythicGear = 66, startGear = { 52, 56 },
 }
 -- Levels (design doc 10.1, Phase 4 decision 2026-11-19): a new guild starts at level 10. A character who is always
 -- active reaches 60 in about 25 activities; whoever sits out an activity gets half (Bench Training). Raids need an
@@ -58,7 +59,10 @@ G.LEVEL = { start = 10, cap = 60, raidGate = 58, gearGate = 50, bench = 50, xp =
 function G.xpNeed(L) return 20 + 2 * L end
 function G.level(c) return c.level or G.LEVEL.cap end           -- saves from before levelling are all level 60
 local function gearFor(L, lo, hi) return math.max(1, round(lo * L / 60)), math.max(1, round(hi * L / 60)) end
-G.MODES = { normal = { label = "Normal" }, heroic = { label = "Heroic" } }
+G.MODES = { normal = { label = "Normal" }, heroic = { label = "Heroic" }, mythic = { label = "Mythic" } }
+-- Heroic and Mythic are the ranked modes: deaths are benched for the lockout and the gear band applies.
+local function ranked(mode) return mode == "heroic" or mode == "mythic" end
+G.ranked = ranked
 G.CARD_ORDER = { "spread", "stack", "burn", "playsafe" }
 G.CARDS = { spread = "Spread", stack = "Stack", burn = "Burn", playsafe = "Play Safe" }
 G.CARD_TEXT = { spread = "Splash hits one character; healing -10%", stack = "Healing +15%; area hits land on everyone nearby",
@@ -186,10 +190,35 @@ G.FLAVOUR = {
 
 G.BOSS = {}
 for i = 1, #G.BOSSES do G.BOSS[G.BOSSES[i].id] = G.BOSSES[i]; G.BOSSES[i].index = i end
+-- Onyxiety's Lair (design doc 6.2): one boss, her own lockout and attunement, outside the Molten Bore's order.
+G.ONYX = { id = "onyxiety", name = "Broodmother Onyxiety", card = "spread", index = 6, raid = "Onyxiety's Lair",
+  pull = "\"Okay. Okay. Everyone just take a deep breath.\"", kill = "\"I'm... going to go lie down. Forever.\"",
+  jokes = { "Raid leader: \"Spread out. Further. FURTHER.\"", "\"Many whelps! Handle it! Please! I'm asking nicely!\"" },
+  abilities = {
+    { id = "cleave", codes = { 83 }, name = "Cleave", text = "On the ground she cleaves the Front zone every round. Tanks need armour." },
+    { id = "breath", codes = { 84 }, name = "Deep Breath", text = "From round 7 to 12 she flies and breathes on one zone a round. Stacked, it hits everyone." },
+    { id = "fear", codes = { 82 }, name = "Bellowing Roar", text = "Back on the ground she fears a zone every 4 rounds. A priest's Fear Ward or a shaman's totem stops it." },
+    { id = "whelps", codes = { 81 }, name = "Many whelps", text = "When she lands, four whelps pour out of the cave." },
+  },
+  loot = { weapon = { "Nervous Wingblade", "Deep-Breath Staff" }, armor = { "Scale-Shed Shoulders", "Calming Robe" }, trinket = { "Onyxiety's Stress Ball", "Whelp Whistle" } } }
+G.BOSS.onyxiety = G.ONYX
+G.RAID_BOSSES = {}
+for i = 1, #G.BOSSES do G.RAID_BOSSES[i] = G.BOSSES[i] end
+G.RAID_BOSSES[#G.RAID_BOSSES + 1] = G.ONYX
 
 -- Lessons: the recap picks the first lesson whose test matches, then shows the tier the raid has reached:
 -- what happened, a raid leader clue, then the answer (design doc 3.1).
 G.LESSONS = {
+  onyxiety = {
+    { id = "fear", test = function(f) return f.feared > 0 and not f.fearWard end, t = {
+      "She feared a zone {feared|time} and nobody could stop it.",
+      "Raid leader: \"Can someone please bring something for the fear? Anyone with a ward? A totem?\"",
+      "Bring a priest or a shaman: Fear Ward or a tremor totem stops the fear." } },
+    { id = "card", test = function(f) return f.breathed > 0 and f.tactic ~= "spread" end, t = {
+      "Deep Breath hit {breathed|person} while she was up in the air.",
+      "Raid leader: \"Spread out. Further. FURTHER.\"",
+      "Use Spread: the breath only catches one zone at a time." } },
+  },
   magmadad = {
     { id = "card", test = function(f) return f.revives > 0 and f.tactic ~= "burn" end, t = {
       "The pups got back up {revives|time}. Magmadad himself barely took damage.",
@@ -330,7 +359,7 @@ local function makeChar(st, cls, spec, rarity, lo, hi, level)
   local c = { id = st.nextId, name = name, cls = cls, spec = spec, look = look, race = G.RACES[cls][look + 1], rarity = rarity,
     gear = {}, fire = 0, benched = false, joined = st.week,
     skill10 = ({ common = 20, rare = 40, epic = 55, legendary = 70 })[rarity] * 10, fam10 = {}, pulls = {},
-    traits = traits, morale = G.MORALE.start, looted = false, level = level or G.LEVEL.cap, xp = 0, respecs = 0 }
+    traits = traits, morale = G.MORALE.start, looted = false, level = level or G.LEVEL.cap, xp = 0, respecs = 0, caught = (level or G.LEVEL.cap) >= G.LEVEL.cap }
   st.nextId = st.nextId + 1
   lo, hi = lo or G.ECON.startGear[1], hi or G.ECON.startGear[2]
   local armor = G.ARMOR[cls]
@@ -387,10 +416,20 @@ local function rollTavern(st)
     -- Recruits arrive up to 5 levels below the roster's average (design doc 10.1), never at level 1.
     local c = makeChar(st, cls, spec, rarity, lo, hi, math.max(1, L - (st.nextId % 6)))
     c.price = G.RARITY[rarity].cost
+    c.caught = false  -- a new recruit needs a catch-up dungeon run before ranked raids (design doc 10.7)
     st.tavern[#st.tavern + 1] = c
   end
 end
 
+-- Brings an older save up to the current rules (called by the addon whenever it loads the guild).
+function G.Upgrade(st)
+  for _, b in ipairs(G.RAID_BOSSES) do
+    if not st.progress[b.id] then st.progress[b.id] = { normalKills = 0, heroicKills = 0, mythicKills = 0, normalWeek = false, heroicWeek = false, mythicWeek = false, heroicWipes = 0, mythicWipes = 0, pulls = 0, wipes = 0 } end
+  end
+  if not st.attune then st.attune = {} for id in pairs(G.ATTUNE) do st.attune[id] = { step = 1, got = 0, done = true } end end
+  for _, c in ipairs(st.roster) do if c.caught == nil then c.caught = true end end
+  return st
+end
 function G.NewGame(seed, opts)
   local L = (opts and opts.level) or G.LEVEL.start
   local st = { v = 3, seed = seed, rng = (seed % 2147483646) + 1, week = 1, gold = G.ECON.startGold, dkp = 0, nextId = 1,
@@ -400,9 +439,14 @@ function G.NewGame(seed, opts)
   local start = { { "warrior", "protection", "rare" }, { "paladin", "protection", "common" }, { "priest", "holy", "rare" }, { "shaman", "restoration", "common" },
     { "druid", "restoration", "common" }, { "rogue", "combat", "common" }, { "warrior", "fury", "common" }, { "hunter", "marksmanship", "rare" },
     { "warlock", "affliction", "common" }, { "priest", "shadow", "common" }, { "hunter", "beastmastery", "common" }, { "paladin", "retribution", "common" } }
+  -- A guild started at level 60 (tests, bots, the raid playtest) counts as attuned; a new guild earns it.
+  local attuned = L >= G.LEVEL.cap
+  if opts and opts.attuned ~= nil then attuned = opts.attuned end
+  st.attune = {}
+  for id in pairs(G.ATTUNE) do st.attune[id] = { step = 1, got = 0, done = attuned } end
   local lo, hi = gearFor(L, G.ECON.startGear[1], G.ECON.startGear[2])
   for i = 1, #start do st.roster[#st.roster + 1] = makeChar(st, start[i][1], start[i][2], start[i][3], lo, hi, L) end
-  for i = 1, #G.BOSSES do st.progress[G.BOSSES[i].id] = { normalKills = 0, heroicKills = 0, normalWeek = false, heroicWeek = false, heroicWipes = 0, pulls = 0, wipes = 0 } end
+  for i = 1, #G.RAID_BOSSES do st.progress[G.RAID_BOSSES[i].id] = { normalKills = 0, heroicKills = 0, mythicKills = 0, normalWeek = false, heroicWeek = false, mythicWeek = false, heroicWipes = 0, mythicWipes = 0, pulls = 0, wipes = 0 } end
   rollTavern(st); G.RollQuests(st)
   if L < G.LEVEL.raidGate then
     st.news[#st.news + 1] = "Week 1. Your guild has 12 raiders at level " .. L .. " and 300 gold. Dungeons first: raids need an average level of " .. G.LEVEL.raidGate .. "."
@@ -459,15 +503,82 @@ function G.heroicScore(st)
   return sc.kills * 1000 - sc.wipes * 150 - benched * 50 + sc.rounds * 5
 end
 
+-- ---------------------------------------------------------------- attunements (design doc 10.7, Phase 4)
+-- Classic-style chains attune the guild once; every character then needs one catch-up dungeon run (being in a
+-- dungeon party or a keystone) before their first ranked pull. Steps complete in order from normal play, except
+-- the talking steps, which are a button in the Journal. Permanent.
+G.ATTUNE = {
+  molten = { name = "The Molten Bore", steps = {
+    { id = "scarlet", text = "Clear a Scarlet Monotony keystone", ev = "key", dungeon = "scarlet" },
+    { id = "shard", text = "Recover a Core Shard from a keystone of +3 or higher", ev = "key", min = 3 },
+    { id = "dwarf", text = "Hand the Core Shard to the nervous dwarf at the dig site", ev = "talk", say = "\"Is it warm? It's warm. Oh no. Thank you. Go. GO.\"" },
+    { id = "magmadad", text = "Defeat Magmadad on Normal", ev = "kill", boss = "magmadad", mode = "normal" },
+  } },
+  onyxiety = { name = "Onyxiety's Lair", steps = {
+    { id = "letter", text = "Get a forged letter of introduction: clear any keystone", ev = "key" },
+    { id = "disguise", text = "Put together a disguise: 3 dungeon runs", ev = "dungeon", need = 3 },
+    { id = "amulet", text = "Earn The Calming Amulet: defeat Ragnaroast on Normal", ev = "kill", boss = "ragnaroast", mode = "normal" },
+    { id = "talk", text = "Talk your way past the dragon's receptionist", ev = "talk", say = "\"She's in a meeting. With herself. About you. Fine, go in. Quietly.\"" },
+    { id = "key5", text = "Prove yourself in a keystone of +5 or higher", ev = "key", min = 5 },
+    { id = "fight", text = "Win the fight in Scarlet Monotony: a Scarlet keystone", ev = "key", dungeon = "scarlet" },
+  } },
+}
+G.ATTUNE_ORDER = { "molten", "onyxiety" }
+function G.attuned(st, chain)
+  local a = st.attune and st.attune[chain]
+  if not a then return true end   -- saves from before attunements: treat as attuned
+  return a.done
+end
+-- Moves the chains on: ev = "key" (info.dungeon, info.level), "dungeon", "kill" (info.boss, info.mode) or "talk" (info.chain).
+local function attuneEvent(st, ev, info)
+  local done = {}
+  for _, id in ipairs(G.ATTUNE_ORDER) do
+    local a = st.attune and st.attune[id]
+    if a and not a.done then
+      local step = G.ATTUNE[id].steps[a.step]
+      local ok = step.ev == ev
+      if ok and step.dungeon and info.dungeon ~= step.dungeon then ok = false end
+      if ok and step.min and (info.level or 0) < step.min then ok = false end
+      if ok and step.boss and (info.boss ~= step.boss or info.mode ~= step.mode) then ok = false end
+      if ok and ev == "talk" and info.chain ~= id then ok = false end
+      if ok then
+        a.got = a.got + 1
+        if a.got >= (step.need or 1) then
+          a.step = a.step + 1; a.got = 0
+          done[#done + 1] = { chain = id, text = step.text, say = step.say }
+          if a.step > #G.ATTUNE[id].steps then a.done = true; done[#done].finished = G.ATTUNE[id].name end
+        end
+      end
+    end
+  end
+  return done
+end
+G.attuneEvent = attuneEvent
+function G.AttuneTalk(st, chain) return attuneEvent(st, "talk", { chain = chain }) end
+local function catchUp(st, ids) for _, id in ipairs(ids) do local c = byId(st, id) if c then c.caught = true end end end
+
 -- ---------------------------------------------------------------- availability and prep
 function G.unlocked(st, boss, mode)
+  if boss == "onyxiety" then
+    -- Her own attunement; Normal any week, Heroic and Mythic once she's died on the mode below.
+    if not G.attuned(st, "onyxiety") or not st.progress.onyxiety then return false end
+    local p = st.progress.onyxiety
+    if mode == "normal" then return true end
+    if mode == "heroic" then return p.normalKills > 0 end
+    return (p.heroicKills or 0) > 0 and st.mythicEnded ~= st.week
+  end
   local i = G.BOSS[boss].index
-  if mode == "normal" then return i == 1 or st.progress[G.BOSSES[i - 1].id].normalKills > 0 end
-  -- Heroic: attuned by a Normal Ragnaroast kill (design doc 10.7, shortened for the slice), then in order each week.
-  if st.progress.ragnaroast.normalKills == 0 then return false end
-  return i == 1 or st.progress[G.BOSSES[i - 1].id].heroicWeek
+  local function pr(id) local p = st.progress[id] return p end
+  if mode == "normal" then return i == 1 or pr(G.BOSSES[i - 1].id).normalKills > 0 end
+  -- Heroic: the Molten Bore attunement and a Normal clear (Ragnaroast down), then in order each week.
+  if not G.attuned(st, "molten") or pr("ragnaroast").normalKills == 0 then return false end
+  if mode == "heroic" then return i == 1 or pr(G.BOSSES[i - 1].id).heroicWeek end
+  -- Mythic: Heroic Ragnaroast down at least once, the run not ended this week, then in order.
+  if (pr("ragnaroast").heroicKills or 0) == 0 or st.mythicEnded == st.week then return false end
+  return i == 1 or pr(G.BOSSES[i - 1].id).mythicWeek
 end
-function G.heroicOpen(st) return st.progress.ragnaroast.normalKills > 0 end
+function G.heroicOpen(st) return st.progress.ragnaroast.normalKills > 0 and G.attuned(st, "molten") end
+function G.mythicOpen(st) return G.heroicOpen(st) and (st.progress.ragnaroast.heroicKills or 0) > 0 end
 
 local function sortedBy(list, key)  -- stable and runtime-independent: ties broken by id
   local t = {}
@@ -476,7 +587,7 @@ local function sortedBy(list, key)  -- stable and runtime-independent: ties brok
   return t
 end
 function G.DefaultPrep(st, boss, mode)
-  local avail = filter(st.roster, function(c) return not (mode == "heroic" and c.benched) and not G.isAway(st, c.id) end)
+  local avail = filter(st.roster, function(c) return not (ranked(mode) and c.benched) and not G.isAway(st, c.id) end)
   local function pickRole(r, n)
     local l = sortedBy(filter(avail, function(c) return G.role(c.cls, c.spec) == r end), G.gearLevel)
     local out = {} for i = 1, math.min(n, #l) do out[i] = l[i] end return out
@@ -519,15 +630,32 @@ end
 -- Someone may have quit since the plan was made; on Heroic, whoever died is benched and the raid pulls again
 -- with whoever is left (design doc 4.5), so benched raiders leave the plan.
 function G.CleanPrep(st, prep)
-  prep.ids = filter(prep.ids, function(id) local c = byId(st, id) return c ~= nil and not (prep.mode == "heroic" and c.benched) end)
+  prep.ids = filter(prep.ids, function(id) local c = byId(st, id) return c ~= nil and not (ranked(prep.mode) and c.benched) end)
   return prep
 end
 function G.Problems(st, prep)
   G.CleanPrep(st, prep)
   local out = {}
   local p = st.progress[prep.boss]
-  if not G.unlocked(st, prep.boss, prep.mode) then out[#out + 1] = "Locked: kill the boss before it first" .. ((prep.mode == "heroic") and " (and Ragnaroast on Normal for Heroic)" or "") .. "." end
-  if prep.mode == "heroic" and p.heroicWeek then out[#out + 1] = G.BOSS[prep.boss].name .. " is already dead on Heroic this week. The lockout resets next week." end
+  if not G.unlocked(st, prep.boss, prep.mode) then
+    local why = "Locked: kill the boss before it first."
+    if prep.boss == "onyxiety" and not G.attuned(st, "onyxiety") then why = "Locked: finish the Onyxiety's Lair attunement first (Journal)."
+    elseif prep.boss == "onyxiety" then why = "Locked: kill her on the mode below first."
+    elseif ranked(prep.mode) and not G.attuned(st, "molten") then why = "Locked: finish the Molten Bore attunement first (Journal)."
+    elseif prep.mode == "heroic" and p and st.progress.ragnaroast.normalKills == 0 then why = "Locked: clear Normal (Ragnaroast) first."
+    elseif prep.mode == "mythic" and st.mythicEnded == st.week then why = "The Mythic run ended this week: everyone died. Next week."
+    elseif prep.mode == "mythic" and (st.progress.ragnaroast.heroicKills or 0) == 0 then why = "Locked: kill Ragnaroast on Heroic first." end
+    out[#out + 1] = why
+  end
+  if ranked(prep.mode) and p[prep.mode .. "Week"] then out[#out + 1] = G.BOSS[prep.boss].name .. " is already dead on " .. G.MODES[prep.mode].label .. " this week. The lockout resets next week." end
+  if ranked(prep.mode) and #prep.ids > 0 then
+    local need = prep.mode == "mythic" and G.ECON.mythicGear or G.ECON.heroicGear
+    if G.avgGear(st, prep.ids) < need then out[#out + 1] = "Average gear level " .. G.avgGear(st, prep.ids) .. ": " .. G.MODES[prep.mode].label .. " needs " .. need .. "." end
+    for i = 1, #prep.ids do
+      local c = byId(st, prep.ids[i])
+      if c and not c.caught then out[#out + 1] = c.name .. " needs a catch-up dungeon run before ranked raids."; break end
+    end
+  end
   if #prep.ids < 1 then out[#out + 1] = "Pick at least one raider." end
   if #prep.ids > 10 then out[#out + 1] = "Raids take 10." end
   for i = 1, #prep.ids do
@@ -539,8 +667,8 @@ function G.Problems(st, prep)
   if #prep.ids > 0 and G.avgGear(st, prep.ids) < G.LEVEL.gearGate then
     out[#out + 1] = "Average gear level " .. G.avgGear(st, prep.ids) .. ": raids need " .. G.LEVEL.gearGate .. ". Dungeons at level 60 drop gear level 46-56."
   end
-  if prep.mode == "heroic" then
-    for i = 1, #prep.ids do local c = byId(st, prep.ids[i]) if c and c.benched then out[#out + 1] = "A benched raider can't come to Heroic this week."; break end end
+  if ranked(prep.mode) then
+    for i = 1, #prep.ids do local c = byId(st, prep.ids[i]) if c and c.benched then out[#out + 1] = "A benched raider can't come to " .. G.MODES[prep.mode].label .. " this week."; break end end
   end
   local cost = G.PrepCost(st, prep).gold
   if cost > st.gold then out[#out + 1] = "Not enough gold for this prep (" .. cost .. " needed)." end
@@ -567,7 +695,7 @@ function G.Warnings(st, prep)
 end
 
 local function seedFor(st, prep)
-  local h = (st.seed % 100000) * 7 + st.week * 131 + (G.BOSS[prep.boss].index - 1) * 17 + ((prep.mode == "heroic") and 5 or 0) + st.pulls * 977
+  local h = (st.seed % 100000) * 7 + st.week * 131 + (G.BOSS[prep.boss].index - 1) * 17 + ((prep.mode == "heroic") and 5 or ((prep.mode == "mythic") and 11 or 0)) + st.pulls * 977
   return (h % 2147483646) + 1
 end
 local function buildInput(st, prep, seed)
@@ -576,6 +704,7 @@ local function buildInput(st, prep, seed)
     local c = byId(st, prep.ids[i])
     local gl = G.gearLevel(c)
     if prep.mode == "heroic" then gl = math.min(G.ECON.heroicBand[2], math.max(G.ECON.heroicBand[1], gl)) end  -- the ranked band
+    if prep.mode == "mythic" then gl = math.min(G.ECON.mythicBand[2], math.max(G.ECON.mythicBand[1], gl)) end
     local tr = {}
     for k = 1, math.min(2, #c.traits) do tr[k] = c.traits[k] end
     raid[i] = { name = c.name, class = c.cls, spec = c.spec, zone = prep.zones[K(c.id)], potion = prep.potions[K(c.id)] and true or false,
@@ -607,6 +736,7 @@ end
 local function facts(prep, input, s)
   local deathsBy, deaths, tankDeaths = {}, 0, 0
   local revives, bombZone, firstIntern, joined = 0, 0, nil, nil
+  local feared, breathed = 0, 0
   for i = 1, #s.events do
     local e = s.events[i]
     if e.c == 31 then
@@ -617,16 +747,19 @@ local function facts(prep, input, s)
     if e.c == 62 and e.b > 1 then bombZone = bombZone + 1 end
     if e.c == 63 and not firstIntern then firstIntern = e end
     if e.c == 64 and not joined then joined = e end
+    if e.c == 82 and e.b == 0 then feared = feared + 1 end
+    if e.c == 84 then breathed = breathed + e.a end
   end
-  local healers, decurser, fireGear = 0, false, 0
+  local healers, decurser, fireGear, fearWard = 0, false, 0, false
   for i = 1, #input.raid do
     local c = input.raid[i]
     if G.role(c.class, c.spec) == "healer" then healers = healers + 1 end
     if c.class == "mage" or c.class == "druid" then decurser = true end
+    if c.class == "priest" or c.class == "shaman" then fearWard = true end
     fireGear = fireGear + (c.firegear or 0)
   end
   return { result = s.result, tactic = prep.tactic, mode = prep.mode, cons = prep.cons, deaths = deaths, tankDeaths = tankDeaths, healers = healers,
-    revives = revives, bombZone = bombZone, bombDeaths = deathsBy[62] or 0, decurser = decurser, volleyDeaths = deathsBy[67] or 0,
+    revives = revives, bombZone = bombZone, feared = feared, breathed = breathed, fearWard = fearWard, bombDeaths = deathsBy[62] or 0, decurser = decurser, volleyDeaths = deathsBy[67] or 0,
     internRounds = joined and (joined.r - 1) or (firstIntern and s.rounds or 0),
     fireDeaths = (deathsBy[23] or 0) + (deathsBy[25] or 0) + (deathsBy[26] or 0), fireGear = fireGear,
     bossPct = round(100 * s.bossHp / s.bossMax) }
@@ -672,7 +805,7 @@ end
 
 local function makeItem(st, boss, mode)
   local slot = pick(st, { "weapon", "armor", "trinket" })
-  local band = (mode == "heroic") and G.ECON.heroicLoot or G.ECON.normalLoot
+  local band = (mode == "mythic") and G.ECON.mythicLoot or ((mode == "heroic") and G.ECON.heroicLoot or G.ECON.normalLoot)
   local it = { name = pick(st, G.BOSS[boss].loot[slot]), slot = slot, lvl = rrange(st, band[1], band[2]), q = "epic", from = G.BOSS[boss].name .. " (" .. G.MODES[mode].label .. ")" }
   if slot == "armor" then it.type = pick(st, { "plate", "mail", "leather", "cloth" }) end
   return it
@@ -777,15 +910,29 @@ function G.Pull(st, prep)
         out.gold = out.gold + E.normalReclear; out.reclear = true
       end
       p.normalKills = p.normalKills + 1
-    else
+    elseif prep.mode == "heroic" then
       out.gold = out.gold + E.heroicKill.gold; out.dkp = out.dkp + E.heroicKill.dkp
       out.loot = { makeItem(st, prep.boss, "heroic"), makeItem(st, prep.boss, "heroic") }
       p.heroicKills = p.heroicKills + 1; p.heroicWeek = true
       st.score.kills = st.score.kills + 1; st.score.rounds = st.score.rounds + math.max(0, 20 - s.rounds)
+    else
+      out.gold = out.gold + E.mythicKill.gold; out.dkp = out.dkp + E.mythicKill.dkp
+      out.loot = { makeItem(st, prep.boss, "mythic"), makeItem(st, prep.boss, "mythic") }
+      p.mythicKills = (p.mythicKills or 0) + 1; p.mythicWeek = true
+      st.mscore = st.mscore or { kills = 0, wipes = 0, rounds = 0 }
+      st.mscore.kills = st.mscore.kills + 1; st.mscore.rounds = st.mscore.rounds + math.max(0, 20 - s.rounds)
     end
   else
     p.wipes = p.wipes + 1
     if prep.mode == "heroic" then p.heroicWipes = p.heroicWipes + 1; st.score.wipes = st.score.wipes + 1 end
+    if prep.mode == "mythic" then
+      p.mythicWipes = (p.mythicWipes or 0) + 1
+      st.mscore = st.mscore or { kills = 0, wipes = 0, rounds = 0 }; st.mscore.wipes = st.mscore.wipes + 1
+      -- A full wipe ends the Mythic run for the week (design doc 5).
+      local alive = 0
+      for i = 1, #s.raid do if s.raid[i].alive then alive = alive + 1 end end
+      if alive == 0 then st.mythicEnded = st.week; out.runEnded = true end
+    end
   end
   -- Repairs: 1 gold per 5 gear levels per death, x1.5 on a wipe. The first wipe per boss each week is free (learning path).
   local dead = {}
@@ -801,8 +948,8 @@ function G.Pull(st, prep)
     for _, b in ipairs(G.WB_ORDER) do if st.buffs[b] then out.buffsLost = true end end
     st.buffs = {}
   end
-  -- Heroic: whoever died is benched for the rest of the lockout (design doc 4.5).
-  if prep.mode == "heroic" then
+  -- Heroic and Mythic: whoever died is benched for the rest of the lockout (design doc 4.5).
+  if ranked(prep.mode) then
     for i = 1, #dead do local c = byId(st, dead[i]) c.benched = true; out.benched[#out.benched + 1] = c.name end
   end
   st.gold = st.gold + out.gold; st.dkp = st.dkp + out.dkp
@@ -827,7 +974,7 @@ function G.Pull(st, prep)
     if killed then moraleAdd(c, G.MORALE.kill, "kill", ml)
     elseif (c.pulls[prep.boss] or 0) <= G.MORALE.wipesCounted then moraleAdd(c, -G.MORALE.wipe, "wipe", ml) end
   end
-  if prep.mode == "heroic" then for i = 1, #dead do moraleAdd(byId(st, dead[i]), -G.MORALE.benched, "benched", ml) end end
+  if ranked(prep.mode) then for i = 1, #dead do moraleAdd(byId(st, dead[i]), -G.MORALE.benched, "benched", ml) end end
   local backseat = false
   for _, c in ipairs(inRaid) do if contains(c.traits, "backseat_raid_leader") then backseat = true end end
   if backseat then for _, c in ipairs(inRaid) do if not contains(c.traits, "backseat_raid_leader") then moraleAdd(c, -2, "backseat raid leading", ml) end end end
@@ -848,6 +995,7 @@ function G.Pull(st, prep)
   for i = 1, #s.raid do if not s.raid[i].alive then deaths = deaths + 1 end end
   out.quests = questEvent(st, "pull", { ids = prep.ids, flasks = prep.cons.flasks })
   if killed then for _, q in ipairs(questEvent(st, "kill", { ids = prep.ids, tactic = prep.tactic, deaths = deaths })) do out.quests[#out.quests + 1] = q end end
+  out.attune = killed and attuneEvent(st, "kill", { boss = prep.boss, mode = prep.mode }) or {}
   out.found = journalFind(st, prep.boss, s)
   out.facts = facts(prep, input, s)
   if not killed then out.lesson = lessonFor(st, prep, out.facts, false); out.joke = pick(st, G.BOSS[prep.boss].jokes)
@@ -999,6 +1147,8 @@ function G.Dungeon(st, ids)
   end
   out.item = out.items[3]
   out.quests = questEvent(st, "dungeon", { ids = ids })
+  for _, id in ipairs(ids) do local c = byId(st, id) if c and G.level(c) >= G.LEVEL.cap then c.caught = true end end
+  out.attune = attuneEvent(st, "dungeon", {})
   return out
 end
 -- ---------------------------------------------------------------- days and daily quests
@@ -1265,6 +1415,8 @@ function G.Keystone(st, prep)
     st.pending[#st.pending + 1] = it; out.item = it
     k.best = math.max(k.best, k.level); k.weekBest = math.max(k.weekBest or 0, k.level); k.level = k.level + 1
     out.quests = questEvent(st, "dungeon", { ids = prep.ids })
+    catchUp(st, prep.ids)
+    out.attune = attuneEvent(st, "key", { dungeon = D.id, level = out.level })
   else
     k.level = math.max(G.KEY.start, k.level - 1)
     out.quests = {}
@@ -1409,7 +1561,11 @@ function G.EndWeek(st)
   end
   for _, c in ipairs(st.roster) do c.benched = false; c.pulls = {}; c.looted = false end
   for _, e in pairs(st.bonds) do e.week = 0 end
-  for _, b in ipairs(G.BOSSES) do local p = st.progress[b.id] p.normalWeek = false; p.heroicWeek = false; p.heroicWipes = 0 end
+  for _, b in ipairs(G.RAID_BOSSES) do
+    local p = st.progress[b.id]
+    if p then p.normalWeek = false; p.heroicWeek = false; p.heroicWipes = 0; p.mythicWeek = false; p.mythicWipes = 0 end
+  end
+  st.mscore = { kills = 0, wipes = 0, rounds = 0 }
   st.score = { kills = 0, wipes = 0, rounds = 0 }
   if st.keystone then st.keystone.dkpWeek = 0; st.keystone.weekBest = 0 end
   G.NewDay(st)
@@ -1464,7 +1620,7 @@ function G.Static()
   end
   return { SPECS = G.SPECS, CLASS_NAMES = G.CLASS_NAMES, ARMOR = G.ARMOR, RARITY = G.RARITY, ECON = G.ECON, MODES = G.MODES, CARDS = G.CARDS,
     CARD_ORDER = G.CARD_ORDER, CARD_TEXT = G.CARD_TEXT, WB = G.WB, WB_ORDER = G.WB_ORDER, TRAITS = G.TRAITS, MORALE = G.MORALE,
-    BOSSES = G.BOSSES, ANSWERS = journalAnswers, FLAVOUR = G.FLAVOUR, LEVEL = G.LEVEL }
+    BOSSES = G.BOSSES, RAID_BOSSES = G.RAID_BOSSES, ATTUNE = G.ATTUNE, ANSWERS = journalAnswers, FLAVOUR = G.FLAVOUR, LEVEL = G.LEVEL }
 end
 
 return G
