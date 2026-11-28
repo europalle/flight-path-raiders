@@ -56,8 +56,8 @@ end
 function UI.text(x, y, s, opts)
   opts = opts or {}
   local fs = acquire("text", function() return cur:CreateFontString(nil, "OVERLAY") end)
-  fs:SetFont(opts.head and FONT_HEAD or FONT_BODY, opts.size or 13, "")
-  fs:SetTextColor(col(opts.col or "ink")); fs:SetAlpha(1)
+  fs:SetFont(opts.head and FONT_HEAD or FONT_BODY, opts.size or 13, opts.outline and "OUTLINE" or "")
+  fs:SetTextColor(col(opts.col or "ink")); fs:SetAlpha(opts.alpha or 1)
   fs:SetJustifyH(opts.justify or "LEFT"); fs:SetJustifyV("TOP")
   fs:SetWordWrap(opts.wrap and true or false)
   -- Width 0 means "as wide as the text": pooled strings must not keep the width of their last use.
@@ -84,7 +84,7 @@ function UI.tex(x, y, w, h, file, opts)
   opts = opts or {}
   local t = acquire("tex", function() return cur:CreateTexture(nil, "ARTWORK") end)
   t:SetTexture(media(file)); t:SetTexCoord(0, 1, 0, 1)
-  t:SetDesaturated(opts.dim and true or false); t:SetAlpha(opts.dim and 0.5 or 1)
+  t:SetDesaturated(opts.dim and true or false); t:SetAlpha(opts.alpha or (opts.dim and 0.5 or 1))
   t:SetVertexColor(1, 1, 1, 1)
   place(t, x, y, w, h)
   return t
@@ -121,7 +121,7 @@ function UI.itemIcon(it, fallbackType)
   for _, w in ipairs(ARMOUR_WORDS) do if string.find(name, w[1], 1, true) then return w[2] end end
   return (it and it.type) or fallbackType or "plate"
 end
-function UI.portrait(x, y, size, cls, look, dim) return UI.tex(x, y, size, size, "portrait-" .. cls .. "-" .. (look or 0) .. "-" .. UI.theme, { dim = dim }) end
+function UI.portrait(x, y, size, cls, look, dim, alpha) return UI.tex(x, y, size, size, "portrait-" .. cls .. "-" .. (look or 0) .. "-" .. UI.theme, { dim = dim, alpha = alpha }) end
 -- A panel: a fill with a 1-unit rule around it. The default panel is a page-level box; other fills are rows inside one.
 function UI.panel(x, y, w, h, fill, rule, corners)
   UI.rect(x, y, w, h, fill or "panel", nil, (fill == nil or fill == "panel") and "panel" or "row")

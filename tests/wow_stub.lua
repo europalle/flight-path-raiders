@@ -139,3 +139,4 @@ function WOW_KEY(key, shift)
   local f = FPR_NS.Board.focused
   return f and (rawget(f, "labelText") or rawget(f, "tip")) or nil
 end
+GetTime = function() return os.clock() end

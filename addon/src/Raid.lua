@@ -146,6 +146,17 @@ function P.DoPull(st, prep)
 end
 
 -- ------------------------------------------------------------------ playback
+-- Call-outs (Narrative, 2026-11-28): raiders say something when the fight happens to them, so ten people
+-- become people. Keyed by event code; {n} is the raider. Trait lines win when the raider has that trait.
+local CALLOUT = {
+  [23] = { "Why is it always me?", "I'm fine. I'm FINE.", "Lava. Again.", saved = "Fire Resistance, baby!" },
+  [25] = { "Ow. OW.", "Who put fire there?", stands_in_fire = "{n} stood in fire. Again.", never_stands_in_fire = "Not in the fire. Never in the fire." },
+  [35] = { "Not today.", "Too slow." },
+  [61] = { "Why am I ticking?", "Nobody hug me.", "Am I the bomb? I'm the bomb." },
+  [31] = { "Res pls.", "Lag.", "That wasn't my fault.", hardcore_andy = "No res. Hardcore. Respect it.", rage_quitter = "This guild is a joke." },
+  [30] = { "Ice Block! Nobody saw that." },
+  [22] = { "Kicked it. You're welcome." },
+}
 local LOGCOL = { [31] = "bad", [23] = "warn", [25] = "warn", [62] = "warn", [68] = "warn", [30] = "good", [32] = "good", [34] = "good", [35] = "good", [22] = "good" }
 function P.Playback(st, args)
   local g = G()
@@ -156,10 +167,28 @@ function P.Playback(st, args)
   B().crumb = "Pull · " .. b.name .. " (" .. g.MODES[out.mode].label .. ")"
   local r = math.min(args.round, run.rounds)
   local f = run.frames[r] or {}
+  local prev = run.frames[r - 1] or {}
+  -- p: how far into this round we are (0-1), for the effects below. Reduced motion: no shake, no float.
+  local step = 0.9 / (ns.db.settings.speed or 1)
+  local p = math.min(1, (args.t or 0) / step)
+  local still = ns.db.settings.motion == "reduced"
+  local evs = {}
+  for _, e in ipairs(run.events) do if e.r == r then evs[#evs + 1] = e end end
+  local shake = 0
+  if not still then
+    for _, e in ipairs(evs) do if e.c == 23 or e.c == 62 or e.c == 90 then shake = math.floor(math.sin(p * 40) * 5 * (1 - p) + 0.5) end end
+  end
   -- Stage: the boss on the right, the raid by zone on the left.
   UI.panel(24, 70, 610, 340)
-  UI.tex(25, 71, 608, 338, "stage-" .. UI.theme)
-  if ns.MEDIA.bosses and ns.MEDIA.bosses[b.id] then UI.tex(360, 110, 270, 270, "bossart-" .. b.id)
+  UI.tex(25 + shake, 71, 608, 338, "stage-" .. UI.theme)
+  local bob = still and 0 or math.floor(math.sin((GetTime and GetTime() or 0) * 2) * 3 + 0.5)
+  if ns.MEDIA.bosses and ns.MEDIA.bosses[b.id] then
+    -- The boss flashes when hit hard this round.
+    local hit = (prev.b or run.bossMax) - (f.b or run.bossMax)
+    UI.tex(360 + shake, 110 + bob, 270, 270, "bossart-" .. b.id, { alpha = (hit > run.bossMax / 25 and p < 0.25) and 0.75 or 1 })
+    if not still and hit > 0 then
+      UI.text(470, 150 - p * 40, "-" .. hit, { head = true, size = 22, col = "warn", alpha = 1 - p * 0.8, w = 120, justify = "CENTER", outline = true })
+    end
   else  -- no drawing yet (art prompts F3-F6): a name plate on the stage instead
     UI.rect(410, 196, 210, 56, "row", 1, "plate")
     UI.text(410, 206, b.name, { head = true, size = 22, w = 210, justify = "CENTER" })
@@ -169,16 +198,52 @@ function P.Playback(st, args)
   local colx = { back = 60, ranged = 140, melee = 230, front = 300 }
   local inZone, count = {}, { front = 0, melee = 0, ranged = 0, back = 0 }
   for _, c in ipairs(input.raid) do inZone[c.zone] = (inZone[c.zone] or 0) + 1 end
+  local pos = {}
   for i, c in ipairs(input.raid) do
     local z = colx[c.zone] and c.zone or "ranged"
     local n = inZone[c.zone] or 1
-    local step = math.min(70, 200 / math.max(1, n - 1))
-    local y0 = 270 - step * (n - 1) / 2
+    local gap = math.min(70, 200 / math.max(1, n - 1))
+    local y0 = 270 - gap * (n - 1) / 2
     local hp = f.h and f.h[i] or 1
+    local was = prev.h and prev.h[i] or hp
     local ch = nil
     for _, x in ipairs(st.roster) do if x.name == c.name then ch = x end end
-    UI.portrait(colx[z], y0 + count[z] * step, 46, c.class, ch and ch.look or 0, hp <= 0)
+    local px, py = colx[z] + shake, y0 + count[z] * gap
+    pos[i] = { px, py, ch }
+    -- Dying this round: fade to grey instead of snapping.
+    local dying = hp <= 0 and was > 0
+    UI.portrait(px, py, 46, c.class, ch and ch.look or 0, hp <= 0 and (not dying or p > 0.5), dying and (1 - p * 0.5) or nil)
+    -- Damage and healing float up from the raider.
+    local d = hp - was
+    if not still and d ~= 0 and was > 0 then
+      UI.text(px - 10, py - 6 - p * 26, (d > 0 and "+" or "") .. d, { size = 13, col = d > 0 and "good" or "bad", alpha = 1 - p * 0.7, w = 66, justify = "CENTER", outline = true })
+    end
     count[z] = count[z] + 1
+  end
+  -- Wind-up: next round's big hit glows on its target before it lands (throw, bomb, the Frown).
+  local nextEv = {}
+  for _, e in ipairs(run.events) do if e.r == r + 1 then nextEv[#nextEv + 1] = e end end
+  for _, e in ipairs(nextEv) do
+    if (e.c == 23 or e.c == 61) and pos[e.a] and p > 0.5 then
+      UI.rect(pos[e.a][1] - 3, pos[e.a][2] - 3, 52, 52, "bad", 0.25 + 0.35 * math.abs(math.sin(p * 12)), "row")
+    end
+  end
+  -- Call-outs: one speech line from someone this round happened to.
+  for _, e in ipairs(evs) do
+    local lines = CALLOUT[e.c]
+    local who = pos[e.a]
+    if lines and who and who[3] then
+      local c = who[3]
+      local say
+      for _, t in ipairs(c.traits or {}) do if lines[t] then say = lines[t] end end
+      if e.c == 23 and e.b == 1 then say = lines.saved end
+      say = say or lines[1 + ((r + e.a) % #lines)]
+      say = say:gsub("{n}", c.name)
+      local bx = math.min(470, who[1] + 40)
+      UI.rect(bx, who[2] - 22, 150, 22, "panel", 0.92, "plate")
+      UI.text(bx + 6, who[2] - 18, (say:find(c.name) and "" or (c.name .. ": ")) .. say, { size = 11.5, w = 140 })
+      break
+    end
   end
   -- Round and boss health.
   UI.panel(648, 70, 288, 118)
@@ -236,6 +301,10 @@ function P.Playback(st, args)
         end
         B().Render()
       end
+    else
+      -- Between rounds: redraw about 30 times a second for the floating numbers and wind-ups.
+      args.acc = (args.acc or 0) + elapsed
+      if args.acc >= 0.033 then args.acc = 0; B().Render() end
     end
   end)
 end

@@ -211,7 +211,8 @@ if __name__ == "__main__":
         click("Hub"); shot_scales(f"hub-{theme}")
         click("Prep pull"); click("Spread"); shot_scales(f"prep-{theme}")
         click("Pull")
-        for _ in range(8): L.eval("WOW_TICK(1)")
+        for _ in range(8): L.eval("WOW_TICK(0.9)")
+        L.eval("WOW_TICK(0.5)")  # mid-round, so the shot shows the floating numbers and wind-ups
         shot_scales(f"playback-{theme}")
         click("Skip to result")
         assert L.eval("FPR_NS.Board.args.out.result") != "kill", "the probe pull should wipe"
