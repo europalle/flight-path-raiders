@@ -107,6 +107,12 @@ def draw_tex(img, o, board):
         for tx in range(box[0], box[2], tile.size[0]):
             for ty in range(box[1], box[3], tile.size[1]): img.alpha_composite(tile.crop((0, 0, min(tile.size[0], box[2] - tx), min(tile.size[1], box[3] - ty))), (tx, ty))
         return
+    tc = g(o, "_tc")
+    if tc is not None:
+        l, r_, t_, b_ = lst(tc)
+        if (l, r_, t_, b_) != (0, 1, 0, 1):
+            W0, H0 = im.size
+            im = im.crop((int(l * W0), int(t_ * H0), max(int(l * W0) + 1, int(r_ * W0)), max(int(t_ * H0) + 1, int(b_ * H0))))
     im = im.resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS)
     if g(o, "_desat"): im = Image.merge("RGBA", (*[im.convert("L")] * 3, im.getchannel("A")))
     if alpha < 1: im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
@@ -214,6 +220,17 @@ if __name__ == "__main__":
         for _ in range(8): L.eval("WOW_TICK(0.9)")
         L.eval("WOW_TICK(0.5)")  # mid-round, so the shot shows the floating numbers and wind-ups
         shot_scales(f"playback-{theme}")
+        # Ragnaroast as puppet parts, mid-round.
+        L.execute("""local st = FlightPathRaidersDB.guild
+          for _, b in ipairs(FPR_NS.Game.BOSSES) do st.progress[b.id].normalKills = math.max(1, st.progress[b.id].normalKills) end
+          local out = FPR_NS.Game.Pull(st, FPR_NS.Game.DefaultPrep(st, "ragnaroast", "normal"))
+          FPR_NS.Board.Go("Playback", { out = out, prep = FPR_NS.Game.DefaultPrep(st, "ragnaroast", "normal"), round = 4, t = 0.5 })""")
+        shot_scales(f"playback-rig-{theme}")
+        L.execute("FPR_NS.Board.Go('Playback', { out = FPR_NS.Board.args.out, prep = FPR_NS.Board.args.prep, round = 11, t = 0.3 })")
+        shot_scales(f"playback-sunk-{theme}")
+        L.execute("FlightPathRaidersDB.guild = FPR_NS.Game.NewGame(%d, { level = 60 }); FPR_NS.Board.Go('Hub')" % (seed * 104729))
+        click("Prep pull"); click("Spread"); click("Pull")
+        for _ in range(8): L.eval("WOW_TICK(0.9)")
         click("Skip to result")
         assert L.eval("FPR_NS.Board.args.out.result") != "kill", "the probe pull should wipe"
         shot_scales(f"results-{theme}")

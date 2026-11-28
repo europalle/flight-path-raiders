@@ -83,7 +83,7 @@ end
 function UI.tex(x, y, w, h, file, opts)
   opts = opts or {}
   local t = acquire("tex", function() return cur:CreateTexture(nil, "ARTWORK") end)
-  t:SetTexture(media(file)); t:SetTexCoord(0, 1, 0, 1)
+  t:SetTexture(media(file)); t:SetTexCoord(0, 1, 0, opts.v or 1)  -- v < 1 shows only the top part (a boss sinking into his pot)
   t:SetDesaturated(opts.dim and true or false); t:SetAlpha(opts.alpha or (opts.dim and 0.5 or 1))
   t:SetVertexColor(1, 1, 1, 1)
   place(t, x, y, w, h)

@@ -157,6 +157,32 @@ local CALLOUT = {
   [30] = { "Ice Block! Nobody saw that." },
   [22] = { "Kicked it. You're welcome." },
 }
+-- A boss drawn as puppet parts (Ragnaroast, issue #9). Positions only, no rotation, so it works on every client:
+-- he breathes, his head bobs, the raised fist pumps and winds up before a throw, and while submerged
+-- (frame w = away) he sinks into his pot, which is drawn last so it hides him.
+function P.DrawRig(rig, id, ox, oy, sc, f, nextEv, p, still, alpha)
+  local t = (GetTime and GetTime() or 0)
+  local throwing = false
+  for _, e in ipairs(nextEv) do if e.c == 23 and p > 0.4 then throwing = true end end
+  local sink = (f.w == true) and 520 or 0
+  local function off(part)
+    if still then return 0, (part == "pot") and 0 or sink end
+    if part == "head" then return 0, math.sin(t * 2.2) * 12 + sink end
+    if part == "body" then return 0, math.sin(t * 2.2 + 0.6) * 6 + sink end
+    if part == "arm-raised" then return 0, (throwing and (-40 - math.abs(math.sin(t * 14)) * 30) or math.sin(t * 3) * 18) + sink end
+    if part == "arm-low" then return math.sin(t * 1.7) * 8, math.sin(t * 2.2 + 1.2) * 10 + sink end
+    return 0, 0
+  end
+  local clip = sink > 0 and 1150 or 1400  -- nothing shows below the pot (below its rim while he is down in it)
+  for _, part in ipairs(rig) do
+    local dx, dy = off(part.part)
+    local top = part.y + dy
+    local v = (part.part == "pot") and 1 or math.max(0, math.min(1, (clip - top) / part.h))
+    if v > 0 then
+      UI.tex(ox + (part.x + dx) * sc, oy + top * sc, part.w * sc, part.h * v * sc, "rig-" .. id .. "-" .. part.part, { alpha = alpha, v = v })
+    end
+  end
+end
 local LOGCOL = { [31] = "bad", [23] = "warn", [25] = "warn", [62] = "warn", [68] = "warn", [30] = "good", [32] = "good", [34] = "good", [35] = "good", [22] = "good" }
 function P.Playback(st, args)
   local g = G()
@@ -172,8 +198,8 @@ function P.Playback(st, args)
   local step = 0.9 / (ns.db.settings.speed or 1)
   local p = math.min(1, (args.t or 0) / step)
   local still = ns.db.settings.motion == "reduced"
-  local evs = {}
-  for _, e in ipairs(run.events) do if e.r == r then evs[#evs + 1] = e end end
+  local evs, nextEv = {}, {}
+  for _, e in ipairs(run.events) do if e.r == r then evs[#evs + 1] = e elseif e.r == r + 1 then nextEv[#nextEv + 1] = e end end
   local shake = 0
   if not still then
     for _, e in ipairs(evs) do if e.c == 23 or e.c == 62 or e.c == 90 then shake = math.floor(math.sin(p * 40) * 5 * (1 - p) + 0.5) end end
@@ -182,10 +208,13 @@ function P.Playback(st, args)
   UI.panel(24, 70, 610, 340)
   UI.tex(25 + shake, 71, 608, 338, "stage-" .. UI.theme)
   local bob = still and 0 or math.floor(math.sin((GetTime and GetTime() or 0) * 2) * 3 + 0.5)
-  if ns.MEDIA.bosses and ns.MEDIA.bosses[b.id] then
+  local rig = ns.MEDIA.rigs and ns.MEDIA.rigs[b.id]
+  if rig or (ns.MEDIA.bosses and ns.MEDIA.bosses[b.id]) then
     -- The boss flashes when hit hard this round.
     local hit = (prev.b or run.bossMax) - (f.b or run.bossMax)
-    UI.tex(360 + shake, 110 + bob, 270, 270, "bossart-" .. b.id, { alpha = (hit > run.bossMax / 25 and p < 0.25) and 0.75 or 1 })
+    local flash = (hit > run.bossMax / 25 and p < 0.25) and 0.75 or 1
+    if rig then P.DrawRig(rig, b.id, 346 + shake, 104, 0.18, f, nextEv or {}, p, still, flash)
+    else UI.tex(360 + shake, 110 + bob, 270, 270, "bossart-" .. b.id, { alpha = flash }) end
     if not still and hit > 0 then
       UI.text(470, 150 - p * 40, "-" .. hit, { head = true, size = 22, col = "warn", alpha = 1 - p * 0.8, w = 120, justify = "CENTER", outline = true })
     end
@@ -221,8 +250,6 @@ function P.Playback(st, args)
     count[z] = count[z] + 1
   end
   -- Wind-up: next round's big hit glows on its target before it lands (throw, bomb, the Frown).
-  local nextEv = {}
-  for _, e in ipairs(run.events) do if e.r == r + 1 then nextEv[#nextEv + 1] = e end end
   for _, e in ipairs(nextEv) do
     if (e.c == 23 or e.c == 61) and pos[e.a] and p > 0.5 then
       UI.rect(pos[e.a][1] - 3, pos[e.a][2] - 3, 52, 52, "bad", 0.25 + 0.35 * math.abs(math.sin(p * 12)), "row")
@@ -239,9 +266,10 @@ function P.Playback(st, args)
       if e.c == 23 and e.b == 1 then say = lines.saved end
       say = say or lines[1 + ((r + e.a) % #lines)]
       say = say:gsub("{n}", c.name)
-      local bx = math.min(470, who[1] + 40)
-      UI.rect(bx, who[2] - 22, 150, 22, "panel", 0.92, "plate")
-      UI.text(bx + 6, who[2] - 18, (say:find(c.name) and "" or (c.name .. ": ")) .. say, { size = 11.5, w = 140 })
+      -- A bubble above the speaker's head, kept on the stage.
+      local bx = math.max(30, math.min(470, who[1] - 52))
+      UI.rect(bx, who[2] - 28, 150, 24, "panel", 0.92, "plate")
+      UI.text(bx + 6, who[2] - 24, (say:find(c.name) and "" or (c.name .. ": ")) .. say, { size = 11.5, w = 140 })
       break
     end
   end

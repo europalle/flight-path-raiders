@@ -36,6 +36,7 @@ local function region(kind, parent, layer, sub)
   r.SetText = function(self, t) self._text = t end
   r.GetText = function(self) return self._text end
   r.SetTexture = function(self, path) if path then WOW_TEXTURES[path] = true end; self._path = path; self._color = nil end
+  r.SetTexCoord = function(self, l, rr, t, b) self._tc = { l, rr, t, b } end
   return r
 end
 local function frame(kind, name, parent)
