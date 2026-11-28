@@ -5,7 +5,7 @@
 local _, ns = ...
 if not ns then ns = FPR_ENGINE or {}; FPR_ENGINE = ns end  -- in WoW the addon's private table; in tests a global
 
-ns.ENGINE_VERSION = 12  -- 12: Onyxiety; 11: keystones (key level, affixes, dungeon bosses); 10: traits and morale; 9: Normal per boss, softer card checks; 8: input checks, gear band in the engine, stronger checksum, moments only in Normal (7: per-character gear, frames)
+ns.ENGINE_VERSION = 13  -- 13: War Room second card; 12: Onyxiety; 11: keystones (key level, affixes, dungeon bosses); 10: traits and morale; 9: Normal per boss, softer card checks; 8: input checks, gear band in the engine, stronger checksum, moments only in Normal (7: per-character gear, frames)
 
 local floor = math.floor
 local function idiv(a, b) return floor(a / b) end
@@ -33,6 +33,15 @@ function ns.Simulate(inputs)
   local boss_def = D.BOSSES[inputs.boss]
   local mode = D.MODES[inputs.mode]
   local tac = D.TACTICS[inputs.tactic]
+  -- War Room (guild hall, Normal only): a second card; each card's changes work at 60% (decided 2026-11-19).
+  -- Card-specific mechanics (Spread for the bomb, Stack for the interns) still read the first card.
+  if inputs.tactic2 and inputs.tactic2 ~= inputs.tactic and D.TACTICS[inputs.tactic2] then
+    local t1, t2 = tac, D.TACTICS[inputs.tactic2]
+    tac = { area_single = t1.area_single or t2.area_single }
+    for _, k in ipairs({ "heal", "dmg", "threat", "mana", "taken" }) do
+      tac[k] = 1000 + idiv((t1[k] - 1000) * D.WAR_ROOM, 1000) + idiv((t2[k] - 1000) * D.WAR_ROOM, 1000)
+    end
+  end
   local TR = D.TRAITS
   local gl = inputs.gl or 60
   if gl < 1 then gl = 1 elseif gl > 100 then gl = 100 end

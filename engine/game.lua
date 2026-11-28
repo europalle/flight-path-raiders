@@ -292,6 +292,12 @@ G.copy = copy
 local function rngNext(st) st.rng = floor((st.rng * 16807.0) % 2147483647); return st.rng end
 local function rint(st, n) return 1 + (rngNext(st) % n) end             -- 1..n
 local function rrange(st, a, b) return a + (rngNext(st) % (b - a + 1)) end
+-- A small hash for rolls that must not move the game's RNG (so older saved results stay the same).
+local function sideRoll(st, salt, n)
+  local h = ((st.seed % 1000003) + salt * 7919.0) % 2147483647
+  h = (h * 16807.0) % 2147483647; h = (h * 16807.0) % 2147483647   -- floats: Fengari integers are 32-bit
+  return floor(h) % n
+end
 local function pick(st, list) return list[1 + (rngNext(st) % #list)] end
 
 function G.role(cls, spec) local s = G.SPECS[cls] for i = 1, #s do if s[i][1] == spec then return s[i][3] end end end
@@ -405,7 +411,7 @@ local function rollTavern(st)
   st.tavern = {}
   local L = avgLevel(st)
   local lo, hi = gearFor(L, G.ECON.startGear[1] - 2, G.ECON.startGear[2] - 2)
-  for _ = 1, 5 do
+  for _ = 1, 5 + ((st.hall and st.hall.tavern) or 0) do
     local cls = pick(st, G.CLASS_ORDER)
     if cls == "warlock" and rint(st, 100) > 25 then  -- warlocks are rare (design doc 4.5)
       cls = pick(st, filter(G.CLASS_ORDER, function(x) return x ~= "warlock" end))
@@ -446,6 +452,7 @@ function G.NewGame(seed, opts)
   for id in pairs(G.ATTUNE) do st.attune[id] = { step = 1, got = 0, done = attuned } end
   local lo, hi = gearFor(L, G.ECON.startGear[1], G.ECON.startGear[2])
   for i = 1, #start do st.roster[#st.roster + 1] = makeChar(st, start[i][1], start[i][2], start[i][3], lo, hi, L) end
+  for _, c in ipairs(st.roster) do G.Codex(st, c) end
   for i = 1, #G.RAID_BOSSES do st.progress[G.RAID_BOSSES[i].id] = { normalKills = 0, heroicKills = 0, mythicKills = 0, normalWeek = false, heroicWeek = false, mythicWeek = false, heroicWipes = 0, mythicWipes = 0, pulls = 0, wipes = 0 } end
   rollTavern(st); G.RollQuests(st)
   if L < G.LEVEL.raidGate then
@@ -617,7 +624,10 @@ function G.PrepCost(st, prep)
   local E = G.ECON
   if prep.cons.food then local p = hasMage and 0 or E.cauldron.food; g = g + p; items[#items + 1] = { "Food cauldron" .. (hasMage and " (the mage made the table)" or ""), p } end
   if prep.cons.elixirs then g = g + E.cauldron.elixirs; items[#items + 1] = { "Elixir cauldron", E.cauldron.elixirs } end
-  if prep.cons.flasks then g = g + E.cauldron.flasks; items[#items + 1] = { "Flask cauldron", E.cauldron.flasks } end
+  local ev = G.PrepEvent(st, prep)
+  local flaskCost = (ev and ev.id == "flasks") and E.cauldron.flasks * 2 or E.cauldron.flasks
+  if prep.cons.flasks then g = g + flaskCost; items[#items + 1] = { "Flask cauldron" .. (flaskCost > E.cauldron.flasks and " (forgot them: double)" or ""), flaskCost } end
+  if ev and ev.choice == "pay" and ev.payGold then g = g + ev.payGold; items[#items + 1] = { ev.payLabel, ev.payGold } end
   local pots = 0
   for i = 1, #prep.ids do if prep.potions[K(prep.ids[i])] then pots = pots + 1 end end
   if pots > 0 then g = g + pots * E.potion; items[#items + 1] = { pots .. " Fire Protection Potion" .. ((pots > 1) and "s" or ""), pots * E.potion } end
@@ -720,7 +730,9 @@ local function buildInput(st, prep, seed)
   end
   local buffs = {}
   for i = 1, #G.WB_ORDER do local b = G.WB_ORDER[i] buffs[b] = (st.buffs[b] or prep.buffs[b]) and true or false end
-  return { boss = prep.boss, mode = prep.mode, seed = seed, tactic = prep.tactic, gl = 60, consumables = copy(prep.cons), buffs = buffs, raid = raid, pairs = pairs_ }
+  local tactic2 = nil
+  if prep.tactic2 and prep.mode == "normal" and st.hall and (st.hall.warroom or 0) > 0 and prep.tactic2 ~= prep.tactic then tactic2 = prep.tactic2 end
+  return { boss = prep.boss, mode = prep.mode, seed = seed, tactic = prep.tactic, tactic2 = tactic2, gl = 60, consumables = copy(prep.cons), buffs = buffs, raid = raid, pairs = pairs_ }
 end
 
 -- A compact, JSON-friendly copy of an engine result (the shape prototype/api.lua uses).
@@ -881,6 +893,58 @@ function G.Trash(st, prep)
   end
   return out
 end
+-- ---------------------------------------------------------------- events (design doc 9, decided 2026-11-19)
+-- About one Normal pull in three gets an event, picked by the seed, so the same guild sees the same events.
+-- Each offers a choice; if nobody chooses, the free option happens. Ranked pulls have none (fair boards).
+G.EVENTS = {
+  disconnect = { name = "Raid Leader Disconnected", text = "No tactic card this pull.", pay = 60, payLabel = "Someone else calls it",
+    options = { { "pay", "Someone else calls it (60 g)" }, { "ride", "Pull without a card" } } },
+  flasks = { name = "Forgot the Flasks", text = "Flasks cost double this pull.", options = { { "ride", "Fine, buy or skip them" } } },
+  tank = { name = "The Tank Pulled Already", text = "{n} pulls on cooldown: healers start at 60% mana.", options = { { "bench", "Bench {n} for this pull" }, { "ride", "Let it ride" } } },
+  drama = { name = "Discord Drama", text = "Morale is low and Discord is loud.", pay = 100, payLabel = "Team bonding night",
+    options = { { "pay", "Team bonding night (100 g, +10 morale)" }, { "ride", "Ignore it (-5 morale for the raid)" } } },
+  mage = { name = "The Mage Table", text = "{n} put out food for everyone. Free food this pull.", options = { { "ride", "Thanks, mage" } } },
+}
+function G.PrepEvent(st, prep)
+  if prep.mode ~= "normal" then return nil end
+  local ev = st.event
+  if ev and ev.pull == st.pulls and ev.boss == prep.boss then return ev end
+  if sideRoll(st, st.pulls * 41 + st.week * 7, 100) >= 33 then st.event = { pull = st.pulls, boss = prep.boss, none = true } return nil end
+  local cands = { "disconnect", "flasks" }
+  local tank, mage, low = nil, nil, false
+  for _, id in ipairs(prep.ids) do
+    local c = byId(st, id)
+    if c then
+      if G.role(c.cls, c.spec) == "tank" and contains(c.traits, "pulls_on_cooldown") then tank = tank or c end
+      if c.cls == "mage" then mage = mage or c end
+      if c.morale < 40 then low = true end
+    end
+  end
+  if tank then cands[#cands + 1] = "tank" end
+  if mage then cands[#cands + 1] = "mage" end
+  if low then cands[#cands + 1] = "drama" end
+  local id = cands[1 + sideRoll(st, st.pulls * 17 + 3, #cands)]
+  local E = G.EVENTS[id]
+  local who = (id == "tank" and tank) or (id == "mage" and mage) or nil
+  st.event = { pull = st.pulls, boss = prep.boss, id = id, name = E.name, text = (string.gsub(E.text, "{n}", who and who.name or "")),
+    who = who and who.id, payGold = E.pay, payLabel = E.payLabel, options = {}, choice = nil }
+  for i, o in ipairs(E.options) do st.event.options[i] = { o[1], (string.gsub(o[2], "{n}", who and who.name or "")) } end
+  return st.event
+end
+function G.ChooseEvent(st, choice) if st.event and st.event.id then st.event.choice = choice end return st.event end
+-- Applies this pull's event to the prep before the fight; returns it for the results.
+local function applyEvent(st, prep)
+  local ev = st.event
+  if not ev or ev.pull ~= st.pulls or ev.boss ~= prep.boss or not ev.id then return nil end
+  local ch = ev.choice or "ride"
+  if ev.id == "disconnect" and ch == "ride" then prep.tactic = "none"; prep.tactic2 = nil end
+  if ev.id == "tank" and ch == "bench" then prep.ids = filter(prep.ids, function(x) return x ~= ev.who end) end
+  if ev.id == "drama" then
+    for _, id in ipairs(prep.ids) do local c = byId(st, id) if c then moraleAdd(c, ch == "pay" and 10 or -5, "discord drama") end end
+  end
+  return { name = ev.name, choice = ch }
+end
+
 function G.Pull(st, prep)
   G.CleanPrep(st, prep)
   local bad = G.Problems(st, prep)
@@ -889,6 +953,10 @@ function G.Pull(st, prep)
   st.gold = st.gold - cost.gold
   for _, b in ipairs(G.WB_ORDER) do if prep.buffs[b] then st.buffs[b] = true end end
   local trash = G.Trash(st, prep)
+  -- An event changes this pull only (no card, a benched tank): work on a copy so the plan on screen keeps its card.
+  local plan = prep
+  prep = copy(prep)
+  local event = applyEvent(st, prep)
   local seed = seedFor(st, prep)
   st.pulls = st.pulls + 1
   local input = buildInput(st, prep, seed)
@@ -899,7 +967,7 @@ function G.Pull(st, prep)
   local p = st.progress[prep.boss]
   local E = G.ECON
   local out = { boss = prep.boss, mode = prep.mode, result = s.result, run = s, input = input, seed = seed, spent = cost.gold,
-    gold = 0, dkp = 0, loot = {}, benched = {}, repair = 0, quit = {}, morale = {}, trash = trash }
+    gold = 0, dkp = 0, loot = {}, benched = {}, repair = 0, quit = {}, morale = {}, trash = trash, event = event }
   p.pulls = p.pulls + 1
   if killed then
     if prep.mode == "normal" then
@@ -996,6 +1064,8 @@ function G.Pull(st, prep)
   out.quests = questEvent(st, "pull", { ids = prep.ids, flasks = prep.cons.flasks })
   if killed then for _, q in ipairs(questEvent(st, "kill", { ids = prep.ids, tactic = prep.tactic, deaths = deaths })) do out.quests[#out.quests + 1] = q end end
   out.attune = killed and attuneEvent(st, "kill", { boss = prep.boss, mode = prep.mode }) or {}
+  for _, a in ipairs(out.attune) do if a.finished then G.Achieve(st, "attuned") end end
+  out.achievements = G.pullAchievements(st, prep, out, s)
   out.found = journalFind(st, prep.boss, s)
   out.facts = facts(prep, input, s)
   if not killed then out.lesson = lessonFor(st, prep, out.facts, false); out.joke = pick(st, G.BOSS[prep.boss].jokes)
@@ -1006,7 +1076,7 @@ function G.Pull(st, prep)
     it.assign = suggest(st, it, prep.ids)
     st.pending[#st.pending + 1] = it
   end
-  st.lastPrep[prep.boss .. ":" .. prep.mode] = { tactic = prep.tactic, cons = copy(prep.cons) }
+  st.lastPrep[prep.boss .. ":" .. prep.mode] = { tactic = plan.tactic, cons = copy(plan.cons) }
   st.lastPull = { input = input, prep = copy(prep), result = s.result, bossPct = round(100 * s.bossHp / s.bossMax) }
   -- History keeps the replay record (inputs plus result), never the log: playback rebuilds it (engine/replay.lua).
   local rec = ns.Replay and ns.Replay.Encode(input, { result = s.result, rounds = s.rounds, checksum = s.checksum, engine = s.engine }) or nil
@@ -1045,6 +1115,10 @@ end
 
 -- ---------------------------------------------------------------- loot, dungeons, roster
 function G.Assign(st, item, to)
+  if to == "bank" then
+    local where = G.Stash(st, item)
+    return item.name .. (where == "bank" and " goes into the Guild Bank." or where == "mail" and " goes to the mailbox (the bank is full)." or " sold: the bank and mailbox are full.")
+  end
   if to == "sell" then st.gold = st.gold + G.sellValue(item); return item.name .. " sold for " .. G.sellValue(item) .. " gold." end
   local c = byId(st, tonumber(to))
   if not c or not G.canWear(c, item) then return "Can't equip that." end
@@ -1065,6 +1139,8 @@ function G.Assign(st, item, to)
     if #others > 0 then
       local o = others[rint(st, #others)]
       moraleAdd(o, -5, "loot drama")
+      st.dramas = (st.dramas or 0) + 1
+      if st.dramas >= 5 then G.Achieve(st, "drama5") end
       note = note .. " Loot drama in Discord: " .. o.name .. " is upset (-5 morale)."
     end
   end
@@ -1109,12 +1185,6 @@ function G.DungeonParty(st)
   for i = 1, math.min(5, #l) do ids[i] = l[i].id end
   return ids
 end
--- A small hash for rolls that must not move the game's RNG (so older saved results stay the same).
-local function sideRoll(st, salt, n)
-  local h = ((st.seed % 1000003) + salt * 7919.0) % 2147483647
-  h = (h * 16807.0) % 2147483647; h = (h * 16807.0) % 2147483647   -- floats: Fengari integers are 32-bit
-  return floor(h) % n
-end
 -- Dungeons are unlimited (design doc 2). Gold and gear scale with the party's level: about 5 gold at level 15.
 function G.Dungeon(st, ids)
   ids = ids or G.DungeonParty(st)
@@ -1142,6 +1212,8 @@ function G.Dungeon(st, ids)
     it.eligible = {}
     for i = 1, #ids do it.eligible[i] = ids[i] end
     it.assign = suggest(st, it, it.eligible)
+    -- About 1 in 8 dungeon drops is Bind on Equip: it can wait in the Guild Bank (design doc 4.3).
+    if sideRoll(st, (st.dungeonRuns or 0) * 3 + boss, G.BANK.boeChance) == 0 then it.boe = true end
     out.items[boss] = it
     st.pending[#st.pending + 1] = it
   end
@@ -1218,6 +1290,7 @@ end
 -- A new day (the addon calls this at the daily reset): new quests, the tavern refreshes, rerolls go back to 25 gold.
 function G.NewDay(st)
   st.days = (st.days or 0) + 1
+  G.mailTick(st)
   st.rerolls = 0
   rollTavern(st); G.RollQuests(st)
 end
@@ -1280,6 +1353,10 @@ function G.Return(st, now, force)
       virt[K(best.id) .. it.slot] = it.lvl
       it.assign = best.id; it.batch = e.batch
       st.pending[#st.pending + 1] = it; out.items[#out.items + 1] = it
+    elseif it.boe and st.bank then
+      local where = G.Stash(st, it)
+      if where == "sold" then out.sold = out.sold + 1; out.soldGold = out.soldGold + G.sellValue(it)
+      else out.banked = (out.banked or 0) + 1 end
     else
       out.sold = out.sold + 1; out.soldGold = out.soldGold + G.sellValue(it); st.gold = st.gold + G.sellValue(it)
     end
@@ -1413,6 +1490,7 @@ function G.Keystone(st, prep)
     if slot == "armor" then it.type = pick(st, { "plate", "mail", "leather", "cloth" }) end
     it.eligible = copy(prep.ids); it.assign = suggest(st, it, it.eligible)
     st.pending[#st.pending + 1] = it; out.item = it
+    if k.level >= 10 then G.Achieve(st, "key10") end
     k.best = math.max(k.best, k.level); k.weekBest = math.max(k.weekBest or 0, k.level); k.level = k.level + 1
     out.quests = questEvent(st, "dungeon", { ids = prep.ids })
     catchUp(st, prep.ids)
@@ -1453,10 +1531,11 @@ end
 function G.Hire(st, i)
   local o = st.tavern[i]
   if not o then return "Gone." end
-  if #st.roster >= G.ECON.rosterMax then return "Roster full (15). Dismiss someone first." end
+  if #st.roster >= G.rosterMax(st) then return "Roster full (" .. G.rosterMax(st) .. "). Dismiss someone first." end
   if st.gold < o.price then return "Not enough gold." end
   st.gold = st.gold - o.price; o.joined = st.week; o.price = nil
   st.roster[#st.roster + 1] = o
+  G.Codex(st, o)
   table.remove(st.tavern, i)
   return o.name .. " joins the guild."
 end
@@ -1576,6 +1655,166 @@ function G.EndWeek(st)
   return msg
 end
 
+-- ---------------------------------------------------------------- the guild hall (design doc 10.3, Phase 4)
+-- Bought with DKP, permanent. Every building waits until the roster averages level 60 and has killed its first
+-- Normal raid boss. The Guild Bank is a building too (design doc 4.3).
+G.HALL = {
+  { id = "barracks", name = "Barracks", text = "+5 roster slots", costs = { 100, 250 } },
+  { id = "tavern", name = "Tavern", text = "One more recruit on offer", costs = { 80, 200 } },
+  { id = "bank", name = "Guild Bank", text = "16 slots for spare gear and tomes, plus a 5-item mailbox", costs = { 150 } },
+  { id = "dummy", name = "Training Dummy", text = "Simulate a pull with no consequences, once a day", costs = { 150 } },
+  { id = "warroom", name = "War Room", text = "A second tactic card on Normal pulls; both work at 60%", costs = { 200 } },
+  { id = "trophy", name = "Trophy Hall", text = "Shows your best kills and titles to visiting guildies", costs = { 50 } },
+}
+G.HALL_BY = {}
+for _, b in ipairs(G.HALL) do G.HALL_BY[b.id] = b end
+function G.rosterMax(st) return G.ECON.rosterMax + 5 * ((st.hall and st.hall.barracks) or 0) end
+function G.hallOpen(st)
+  local killed = false
+  for _, b in ipairs(G.RAID_BOSSES) do local p = st.progress[b.id] if p and p.normalKills > 0 then killed = true end end
+  return avgLevel(st) >= G.LEVEL.cap and killed
+end
+function G.HallCost(st, id)
+  local b = G.HALL_BY[id]
+  local lvl = (st.hall and st.hall[id]) or 0
+  return b and b.costs[lvl + 1]
+end
+function G.Build(st, id)
+  st.hall = st.hall or {}
+  if not G.hallOpen(st) then return { error = "The hall opens when the roster averages level 60 and has a Normal raid kill." } end
+  local cost = G.HallCost(st, id)
+  if not cost then return { error = "Already fully built." } end
+  if st.dkp < cost then return { error = "Not enough DKP (" .. cost .. " needed)." } end
+  st.dkp = st.dkp - cost; st.hall[id] = (st.hall[id] or 0) + 1
+  if id == "bank" then st.bank = st.bank or { items = {}, tabs = 1, mail = {} } end
+  G.Achieve(st, "builder")
+  return { built = G.HALL_BY[id].name, level = st.hall[id] }
+end
+
+-- ---------------------------------------------------------------- the Guild Bank and mailbox (design doc 4.3)
+G.BANK = { tab = 16, tabs = 2, tab2Gold = 3500, mailMax = 5, boeChance = 8, mailDays = { common = 3, uncommon = 5, rare = 7, epic = 10 } }
+function G.bankSlots(st) return st.bank and (G.BANK.tab * st.bank.tabs) or 0 end
+function G.BuyTab(st)
+  if not st.bank then return { error = "Build the Guild Bank first." } end
+  if st.bank.tabs >= G.BANK.tabs then return { error = "Both tabs bought." } end
+  if st.gold < G.BANK.tab2Gold then return { error = "Not enough gold (" .. G.BANK.tab2Gold .. " needed)." } end
+  st.gold = st.gold - G.BANK.tab2Gold; st.bank.tabs = st.bank.tabs + 1
+  return { tabs = st.bank.tabs }
+end
+-- Stores a Bind on Equip item: the bank if there's room, else the mailbox, else it sells.
+function G.Stash(st, it)
+  if not st.bank then st.gold = st.gold + G.sellValue(it); return "sold" end
+  it.eligible = nil; it.assign = nil
+  if #st.bank.items < G.bankSlots(st) then st.bank.items[#st.bank.items + 1] = it; return "bank" end
+  if #st.bank.mail < G.BANK.mailMax then it.mailUntil = (st.days or 0) + (G.BANK.mailDays[it.q] or 5); st.bank.mail[#st.bank.mail + 1] = it; return "mail" end
+  st.gold = st.gold + G.sellValue(it); return "sold"
+end
+-- Equips item i from the bank ("bank") or the mailbox ("mail") on a character; it binds then.
+function G.FromBank(st, where, i, id)
+  local list = st.bank and (where == "mail" and st.bank.mail or st.bank.items)
+  local it = list and list[i]
+  local c = byId(st, id)
+  if not it or not c then return "Gone." end
+  if not G.canWear(c, it) then return "Can't equip that." end
+  table.remove(list, i)
+  local old = c.gear[it.slot]
+  c.gear[it.slot] = { name = it.name, slot = it.slot, type = it.type, lvl = it.lvl, q = it.q }
+  return c.name .. " equips " .. it.name .. " (" .. old.lvl .. " to " .. it.lvl .. ")."
+end
+function G.SellFromBank(st, where, i)
+  local list = st.bank and (where == "mail" and st.bank.mail or st.bank.items)
+  local it = list and list[i]
+  if not it then return "Gone." end
+  table.remove(list, i); st.gold = st.gold + G.sellValue(it)
+  return it.name .. " sold for " .. G.sellValue(it) .. " gold."
+end
+local function mailTick(st)
+  if not st.bank then return end
+  local keep = {}
+  for _, it in ipairs(st.bank.mail) do
+    if (st.days or 0) >= (it.mailUntil or 0) then st.gold = st.gold + G.sellValue(it) else keep[#keep + 1] = it end
+  end
+  st.bank.mail = keep
+  -- anything that fits moves from the mailbox into the bank
+  while #st.bank.mail > 0 and #st.bank.items < G.bankSlots(st) do st.bank.items[#st.bank.items + 1] = table.remove(st.bank.mail, 1) end
+end
+G.mailTick = mailTick
+
+-- ---------------------------------------------------------------- codex, achievements and titles (design doc 10.4)
+function G.Codex(st, c)
+  st.codex = st.codex or { classes = {}, traits = {}, rarities = {} }
+  st.codex.classes[c.cls] = true; st.codex.rarities[c.rarity] = true
+  for _, t in ipairs(c.traits) do st.codex.traits[t] = true end
+end
+G.ACHIEVEMENTS = {
+  { id = "first_blood", name = "First Blood", text = "Kill a raid boss.", title = nil },
+  { id = "heroic", name = "Heroic Effort", text = "Kill a boss on Heroic.", title = "the Ranked" },
+  { id = "mythic_clear", name = "Ten-Man Mythic Clear", text = "Kill all five Molten Bore bosses on Mythic in one week.", title = "Mythic" },
+  { id = "no_melee", name = "Roasted Ragnaroast With No Melee", text = "Kill Ragnaroast with no melee in the raid.", title = "Lava Surfer" },
+  { id = "never_fire", name = "Has Never Stood in Fire", text = "Kill Ragnaroast without anyone hit by Magma Splash.", title = "Has Never Stood in Fire" },
+  { id = "dragon", name = "Many Whelps, Handled", text = "Kill Broodmother Onyxiety.", title = "Dragon Whisperer" },
+  { id = "key10", name = "Key Master", text = "Clear a +10 keystone.", title = "Key Master" },
+  { id = "attuned", name = "Attuned", text = "Finish the Molten Bore attunement.", title = nil },
+  { id = "bench5", name = "Bench Warmer", text = "Have raiders benched 5 times.", title = "Bench Warmer" },
+  { id = "builder", name = "Home Improvement", text = "Build something in the guild hall.", title = nil },
+  { id = "drama5", name = "Won Loot Council Five Times", text = "Live through five rounds of loot drama.", title = "Loot Council Survivor" },
+  { id = "full", name = "Full House", text = "Have 20 raiders on the roster.", title = nil },
+}
+G.ACH_BY = {}
+for _, a in ipairs(G.ACHIEVEMENTS) do G.ACH_BY[a.id] = a end
+function G.Achieve(st, id)
+  st.ach = st.ach or {}
+  if st.ach[id] or not G.ACH_BY[id] then return nil end
+  st.ach[id] = st.week
+  st.news[#st.news + 1] = "Achievement: " .. G.ACH_BY[id].name .. "!"
+  return G.ACH_BY[id]
+end
+function G.Titles(st)
+  local t = {}
+  for _, a in ipairs(G.ACHIEVEMENTS) do if st.ach and st.ach[a.id] and a.title then t[#t + 1] = a.title end end
+  return t
+end
+-- Checks after a pull; returns the achievements earned.
+local function pullAchievements(st, prep, out, s)
+  local got = {}
+  local function try(id) local a = G.Achieve(st, id) if a then got[#got + 1] = a end end
+  if out.result == "kill" then
+    try("first_blood")
+    if prep.mode == "heroic" then try("heroic") end
+    if prep.boss == "onyxiety" then try("dragon") end
+    if prep.boss == "ragnaroast" then
+      local melee = false
+      for _, c in ipairs(out.input.raid) do if c.zone == "melee" then melee = true end end
+      if not melee then try("no_melee") end
+      local splashed = false
+      for _, e in ipairs(s.events) do if e.c == 25 then splashed = true end end
+      if not splashed then try("never_fire") end
+    end
+    if prep.mode == "mythic" then
+      local all = true
+      for _, b in ipairs(G.BOSSES) do if not st.progress[b.id].mythicWeek then all = false end end
+      if all then try("mythic_clear") end
+    end
+  end
+  st.benchCount = (st.benchCount or 0) + #out.benched
+  if st.benchCount >= 5 then try("bench5") end
+  return got
+end
+G.pullAchievements = pullAchievements
+
+-- ---------------------------------------------------------------- the Training Dummy (design doc 10.3)
+-- Runs the pull as it would go with this prep, once a day, and changes nothing.
+function G.Dummy(st, prep)
+  if not (st.hall and (st.hall.dummy or 0) > 0) then return { error = "Build the Training Dummy first." } end
+  if st.dummyDay == (st.days or 0) then return { error = "The dummy is tired. Once a day." } end
+  local bad = G.Problems(st, prep)
+  if #bad > 0 then return { error = bad[1] } end
+  st.dummyDay = st.days or 0
+  local input = buildInput(st, prep, seedFor(st, prep))
+  local s = ns.Simulate(input)
+  return { result = s.result, rounds = s.rounds, bossPct = round(100 * math.max(0, s.boss_hp) / s.boss_maxhp), survivors = s.survivors }
+end
+
 -- ---------------------------------------------------------------- JSON (for the playtest page and tests)
 local function isArray(t)
   local n = #t
@@ -1620,7 +1859,7 @@ function G.Static()
   end
   return { SPECS = G.SPECS, CLASS_NAMES = G.CLASS_NAMES, ARMOR = G.ARMOR, RARITY = G.RARITY, ECON = G.ECON, MODES = G.MODES, CARDS = G.CARDS,
     CARD_ORDER = G.CARD_ORDER, CARD_TEXT = G.CARD_TEXT, WB = G.WB, WB_ORDER = G.WB_ORDER, TRAITS = G.TRAITS, MORALE = G.MORALE,
-    BOSSES = G.BOSSES, RAID_BOSSES = G.RAID_BOSSES, ATTUNE = G.ATTUNE, ANSWERS = journalAnswers, FLAVOUR = G.FLAVOUR, LEVEL = G.LEVEL }
+    BOSSES = G.BOSSES, RAID_BOSSES = G.RAID_BOSSES, HALL = G.HALL, ACHIEVEMENTS = G.ACHIEVEMENTS, BANK = G.BANK, ATTUNE = G.ATTUNE, ANSWERS = journalAnswers, FLAVOUR = G.FLAVOUR, LEVEL = G.LEVEL }
 end
 
 return G

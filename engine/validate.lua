@@ -15,6 +15,7 @@ function ns.Validate(inputs, strict)
   if not D.BOSSES[inputs.boss] then return false, "unknown boss" end
   if not D.MODES[inputs.mode] then return false, "unknown mode" end
   if not D.TACTICS[inputs.tactic] then return false, "unknown tactic" end
+  if inputs.tactic2 ~= nil and not D.TACTICS[inputs.tactic2] then return false, "unknown second tactic" end
   if not in_range(inputs.seed, 1, 2147483646) then return false, "seed must be a whole number from 1 to 2147483646" end
   if inputs.gl ~= nil and not in_range(inputs.gl, 1, 100) then return false, "gear level must be 1-100" end
   local raid = inputs.raid

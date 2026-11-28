@@ -42,6 +42,7 @@ ns.Fixtures = {
   { boss="lockedin", mode="keystone", key=5, affixes={"tyrannical","lag_spike"}, seed=505, tactic="spread", gl=60, raid=party, consumables={}, buffs={} },
   { boss="electro_executioner", mode="keystone", key=7, affixes={"fortified","summoning_stone"}, seed=707, tactic="burn", gl=60, raid=party, consumables={}, buffs={} },
   { boss="captain_greenscreen", mode="keystone", key=2, affixes={"tyrannical","tilted"}, seed=202, tactic="spread", gl=56, raid=party, consumables={}, buffs={} },
+  { boss="baron", mode="normal", seed=1212, tactic="spread", tactic2="burn", gl=60, raid=standard, consumables={food=true}, buffs={} },
   { boss="onyxiety", mode="normal", seed=1313, tactic="spread", gl=60, raid=standard, consumables={food=true}, buffs={} },
   { boss="onyxiety", mode="heroic", seed=1414, tactic="stack", gl=65, raid=veteran, consumables={food=true,elixirs=true,flasks=true}, buffs={} },
   { boss="ragnaroast", mode="normal", seed=12345, tactic="spread", gl=60, raid=standard, consumables={food=true}, buffs={} },

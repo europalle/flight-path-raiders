@@ -550,6 +550,111 @@ function P.Tavern(st)
   UI.text(48, 498.5, "Roster " .. #st.roster .. " / 15. Hired raiders start at morale 70 and count as new for 2 weeks. Hover a trait for what it does.", { size = 11.5, col = "muted" })
 end
 
+-- ------------------------------------------------------------------ the guild (Phase 4, #42): hall, bank, achievements
+function P.Guild(st, args)
+  local g = G()
+  local open = g.hallOpen(st)
+  -- The hall.
+  UI.panel(24, 100, 300, 424, nil, nil, true)
+  UI.text(40, 112, "Guild hall", { head = true, size = 20 })
+  UI.text(40, 140, open and ("Built with DKP. You have " .. st.dkp .. ".") or "Opens at average level 60 with a Normal raid kill.", { size = 11.5, col = open and "muted" or "warn", w = 270 })
+  for i, b in ipairs(g.HALL) do
+    local y = 164 + (i - 1) * 58
+    local lvl = (st.hall and st.hall[b.id]) or 0
+    local cost = g.HallCost(st, b.id)
+    UI.panel(36, y, 276, 52, "row")
+    UI.text(46, y + 5, b.name .. (lvl > 0 and (#b.costs > 1 and (" " .. lvl .. "/" .. #b.costs) or " · built") or ""), { size = 13, col = lvl > 0 and "good" or "ink", w = 170 })
+    UI.text(46, y + 24, b.text, { size = 11, col = "muted", w = 170, wrap = true, h = 26 })
+    if cost then
+      UI.button(222, y + 10, 82, 32, cost .. " DKP", function()
+        local r = g.Build(st, b.id)
+        if r.error then B().Toast(r.error) else ns.Audio.Play("assign"); B().Toast(r.built .. " built!") end
+        B().Render()
+      end, { size = 11.5, disabled = not open or st.dkp < cost, tip = not open and "The hall isn't open yet." or st.dkp < cost and "Not enough DKP." or ("Build " .. b.name) })
+    end
+  end
+  -- The bank and mailbox.
+  UI.panel(334, 100, 300, 424, nil, nil, true)
+  UI.text(350, 112, "Guild Bank", { head = true, size = 20 })
+  if not st.bank then
+    UI.text(350, 144, "Build it in the hall. Bind on Equip gear (about 1 in 8 dungeon drops) waits here for whoever needs it later.", { size = 12, col = "muted", w = 270, wrap = true, h = 80 })
+  else
+    UI.text(350, 140, #st.bank.items .. " of " .. g.bankSlots(st) .. " slots · mailbox " .. #st.bank.mail .. "/" .. g.BANK.mailMax, { size = 11.5, col = "muted" })
+    local slots = g.bankSlots(st)
+    for i = 1, math.min(slots, 32) do
+      local it = st.bank.items[i]
+      local x, y = 350 + ((i - 1) % 8) * 34, 160 + math.floor((i - 1) / 8) * 34
+      UI.rect(x, y, 30, 30, "barbg")
+      if it then
+        UI.icon(x + 3, y + 3, 24, UI.itemIcon(it))
+        UI.button(x, y, 30, 30, nil, function() P.BankItem("bank", i) end, { kind = "row", tip = it.name .. "\nGear level " .. it.lvl .. (it.slot == "armor" and (", " .. it.type) or "") .. "\nClick to give it to someone or sell it" })
+      end
+    end
+    local my = 160 + math.ceil(math.min(slots, 32) / 8) * 34 + 8
+    UI.text(350, my, "Mailbox", { size = 12.5 })
+    for i, it in ipairs(st.bank.mail) do
+      local x = 350 + (i - 1) * 34
+      UI.rect(x, my + 20, 30, 30, "barbg"); UI.icon(x + 3, my + 23, 24, UI.itemIcon(it))
+      UI.button(x, my + 20, 30, 30, nil, function() P.BankItem("mail", i) end, { kind = "row", tip = it.name .. "\nGear level " .. it.lvl .. "\nSells itself after " .. math.max(0, (it.mailUntil or 0) - (st.days or 0)) .. " play-days" })
+    end
+    if st.bank.tabs < g.BANK.tabs then
+      UI.button(350, 478, 268, 34, "Second tab · " .. UI.money(g.BANK.tab2Gold) .. " gold", function()
+        local r = g.BuyTab(st); if r.error then B().Toast(r.error) end; B().Render()
+      end, { size = 12, disabled = st.gold < g.BANK.tab2Gold })
+    end
+  end
+  -- Achievements, titles and the codex.
+  UI.panel(644, 100, 292, 424, nil, nil, true)
+  UI.text(660, 112, "Achievements", { head = true, size = 20 })
+  local titles = g.Titles(st)
+  UI.text(660, 140, #titles > 0 and ("Titles: " .. table.concat(titles, ", ")) or "No titles yet.", { size = 11.5, col = "muted", w = 260, wrap = true, h = 30 })
+  local y = 172
+  for _, a in ipairs(g.ACHIEVEMENTS) do
+    local got = st.ach and st.ach[a.id]
+    UI.icon(660, y + 1, 14, got and "check" or "lock")
+    UI.text(680, y, a.name, { size = 11.5, col = got and "ink" or "muted", w = 240 })
+    UI.button(656, y - 2, 268, 20, nil, nil, { kind = "row", tip = a.name .. ": " .. a.text .. (a.title and ("\nTitle: " .. a.title) or "") .. (got and ("\nDone in week " .. got) or "") })
+    y = y + 22
+  end
+  local cx = st.codex or { classes = {}, traits = {}, rarities = {} }
+  local nc, nt = 0, 0
+  for _ in pairs(cx.classes) do nc = nc + 1 end
+  for _ in pairs(cx.traits) do nt = nt + 1 end
+  UI.text(660, 448, "Codex", { size = 12.5 })
+  UI.text(660, 468, nc .. " of 9 classes · " .. nt .. " of 19 traits recruited", { size = 11.5, col = "muted", w = 264 })
+  if st.hall and (st.hall.trophy or 0) > 0 then UI.text(660, 488, "Trophy Hall: best Heroic score " .. UI.money(st.bestScore or 0), { size = 11.5, w = 264 }) end
+end
+-- Giving a banked item to someone (it binds when equipped) or selling it.
+function P.BankItem(where, i)
+  local g = G()
+  B().OpenModal(function(st)
+    local list = st.bank and (where == "mail" and st.bank.mail or st.bank.items)
+    local it = list and list[i]
+    if not it then return false end
+    UI.panel(230, 120, 500, 300, "panel", "rule", true)
+    UI.icon(250, 138, 36, UI.itemIcon(it))
+    UI.text(296, 136, it.name, { head = true, size = 17, col = UI.T().rarity[it.q] or "ink" })
+    UI.text(296, 162, "Gear level " .. it.lvl .. " · " .. (it.slot == "armor" and (UI.title(it.type) .. " armor") or UI.title(it.slot)) .. " · binds when equipped", { size = 11.5, col = "muted" })
+    local cands = {}
+    for _, c in ipairs(st.roster) do
+      if g.canWear(c, it) then cands[#cands + 1] = { c = c, gain = it.lvl - c.gear[it.slot].lvl } end
+    end
+    table.sort(cands, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.c.id < b.c.id end)
+    for k = 1, math.min(6, #cands) do
+      local cd = cands[k]
+      local x, y = 250 + ((k - 1) % 3) * 156, 196 + math.floor((k - 1) / 3) * 48
+      UI.button(x, y, 150, 42, "", function() B().Toast(g.FromBank(st, where, i, cd.c.id)); ns.Audio.Play("assign"); B().CloseModal() end,
+        { kind = k == 1 and cd.gain > 0 and "selected" or "normal", tip = "Give it to " .. cd.c.name .. UI.traitTip(cd.c) })
+      UI.portrait(x + 6, y + 6, 30, cd.c.cls, cd.c.look)
+      UI.text(x + 42, y + 13, cd.c.name, { size = 12, w = 66 })
+      UI.text(x + 108, y + 13, (cd.gain > 0 and "+" or "") .. cd.gain, { size = 12, w = 34, justify = "RIGHT" })
+    end
+    if #cands == 0 then UI.text(250, 210, "Nobody on the roster can wear this.", { size = 12, col = "muted" }) end
+    UI.button(250, 360, 160, 40, "Sell " .. g.sellValue(it) .. " g", function() B().Toast(g.SellFromBank(st, where, i)); B().CloseModal() end)
+    UI.button(560, 360, 150, 40, "Close", function() B().CloseModal() end)
+  end)
+end
+
 -- ------------------------------------------------------------------ attunements (Phase 4, #41)
 function P.Attunements(st)
   local g = G()

@@ -79,11 +79,13 @@ D.MELEE_SPECS = {
 }
 
 -- Tactic cards (design doc 5).
+D.WAR_ROOM = 600  -- each of two cards works at 60% with the War Room
 D.TACTICS = {
   spread   = { area_single = true,  heal = 900,  dmg = 1000, threat = 1000, mana = 1000, taken = 1000 },
   stack    = { area_single = false, heal = 1150, dmg = 1000, threat = 1000, mana = 1000, taken = 1000 },
   burn     = { area_single = false, heal = 1000, dmg = 1100, threat = 1250, mana = 1200, taken = 1000 },  -- meeting: was dmg 1150, threat 1150
   playsafe = { area_single = false, heal = 1000, dmg = 950,  threat = 1000, mana = 1000, taken = 850 },  -- meeting: was dmg 900, taken 900
+  none     = { area_single = false, heal = 1000, dmg = 1000, threat = 1000, mana = 1000, taken = 1000 },  -- no card (Raid Leader Disconnected)
 }
 
 -- Consumables. Effects are TUNING ASSUMPTIONS (the design doc gives prices only).

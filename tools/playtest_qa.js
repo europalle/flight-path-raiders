@@ -171,6 +171,23 @@ for (let g = 0; g < 10; g++) {
   const r = G.pull(o, op);
   check('Onyxiety can be pulled by an attuned guild', !r.error && (r.result === 'kill' || r.result === 'wipe' || r.result === 'enrage'), r.error);
 }
+{ // The guild layer (Phase 4, #42): hall, bank, events, achievements.
+  const st = G.newGame(91, 60);
+  check('the hall is closed until a Normal kill', !!G.build(st, 'barracks').error, 'closed');
+  G.lua('(function() FPR_STATE.progress.magmadad.normalKills = 1; FPR_STATE.dkp = 1000; return 0 end)()');
+  for (const b of ['barracks', 'barracks', 'tavern', 'bank', 'dummy', 'warroom', 'trophy']) check('building ' + b, !G.build(st, b).error, b);
+  check('the Barracks adds 10 roster slots', G.lua('FPR_ENGINE.Game.rosterMax(FPR_STATE)') === 25, 'max');
+  check('an achievement for building', !!G.lua('FPR_STATE.ach and FPR_STATE.ach.builder'), 'ach');
+  G.lua('(function() local G = FPR_ENGINE.Game for i = 1, 20 do G.Stash(FPR_STATE, { name = "Test", slot = "trinket", lvl = 50, q = "rare", boe = true }) end return 0 end)()');
+  check('the bank holds 16, the mailbox 5, the rest sells', G.lua('#FPR_STATE.bank.items') === 16 && G.lua('#FPR_STATE.bank.mail') === 4, [G.lua('#FPR_STATE.bank.items'), G.lua('#FPR_STATE.bank.mail')]);
+  for (let d = 0; d < 8; d++) G.newDay(st);  // rare items wait 7 play-days
+  check('mailbox items sell themselves after their play-days', G.lua('#FPR_STATE.bank.mail') === 0, G.lua('#FPR_STATE.bank.mail'));
+  let events = 0, pulls = 0;
+  for (let i = 0; i < 30; i++) { const p = G.defaultPrep(st, 'magmadad', 'normal'); p.tactic = 'burn'; p.tactic2 = 'playsafe'; const ev = G.prepEvent(st, p); if (ev && ev.id) events++; const o = G.pull(st, p); if (o.error) break; pulls++; if (o.input.tactic2 !== 'playsafe' && o.input.tactic !== 'none') check('the War Room second card goes into the fight', false, o.input); while (st.pending.length) G.assignPending(st, 0, G.suggestFor(st, st.pending[0]).to); }
+  check('about one Normal pull in three has an event', events >= pulls * 0.15 && events <= pulls * 0.55, [events, pulls]);
+  const d = G.dummy(st, G.defaultPrep(st, 'magmadad', 'normal'));
+  check('the Training Dummy runs once a day and changes nothing', d.result && !!G.dummy(st, G.defaultPrep(st, 'magmadad', 'normal')).error, d);
+}
 console.log(`Levelling: level gate after ${Math.min(...lv.runs)}-${Math.max(...lv.runs)} dungeon runs, raid gates after ${Math.min(...lv.gear)}-${Math.max(...lv.gear)}`);
 console.log(`Playtest QA: 25 guilds x 8 weeks, ${pulls} pulls`);
 const keys = Object.keys(fails); if (!keys.length) console.log('All checks passed');

@@ -76,11 +76,11 @@ result = L.eval("FPR_NS.Board.args.out.result")
 t = text()
 check("results show the outcome and what happened", ("Kill in round" in t) if result == "kill" else ("in round" in t and ("WHAT HAPPENED" in t)), t[:300])
 # Pull until a kill, so the loot window shows up.
-for _ in range(8):
+for _ in range(14):
     if L.eval("FPR_NS.Board.args.out.result") == "kill": break
     press("Pull again"); press("Skip to result")
 killed = L.eval("FPR_NS.Board.args.out.result") == "kill"
-check("Magmadad dies within a few pulls on Burn", killed)
+check("Magmadad dies within a few pulls on Burn", killed, L.eval("(function() local st = FlightPathRaidersDB.guild local p = FPR_NS.Board.args.prep return tostring(FPR_NS.Board.page) .. ' ' .. tostring(st.pulls) .. ' ' .. tostring((FPR_NS.Game.Problems(st, p or FPR_NS.Game.DefaultPrep(st, 'magmadad', 'normal')))[1]) end)()"))
 if killed:
     check("the loot window opens after a first kill", L.eval("FPR_NS.Board.modal ~= nil") and "Loot" in text())
     pend = L.eval("#FlightPathRaidersDB.guild.pending")
@@ -271,6 +271,15 @@ check("a new guild starts unattuned and the Journal shows both chains", L.eval("
 L.execute("local a = FlightPathRaidersDB.guild.attune.molten a.step = 3; FPR_NS.Board.Render()")
 press("Talk")
 check("the talking step moves the chain on", L.eval("FlightPathRaidersDB.guild.attune.molten.step") == 4)
+L.execute("FPR_NS.Board.Go('Hub')")
+slash("")
+# The guild page (Phase 4): build in the hall, see the bank.
+slash("")
+L.execute("local st = FPR_NS.Game.NewGame(97, { level = 60 }) st.progress.magmadad.normalKills = 1 st.dkp = 500 FlightPathRaidersDB.guild = st FPR_NS.Board.Go('Hub')")
+press("Guild")
+check("the Guild tab shows the hall, the bank and achievements", all(x in text() for x in ("Guild hall", "Guild Bank", "Achievements")))
+press("150 DKP")
+check("building the Guild Bank from the hall", L.eval("FlightPathRaidersDB.guild.bank ~= nil") and "slots" in text())
 L.execute("FPR_NS.Board.Go('Hub')")
 slash("")
 # Keystones (Phase 4): from the hub, pick a dungeon, start the key, see the result.

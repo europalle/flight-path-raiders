@@ -16,7 +16,7 @@ function P.Prep(st, args)
   if not args.prep then args.prep = g.DefaultPrep(st, args.boss, mode) end
   local prep = args.prep
   -- After a Heroic wipe the dead are benched: they leave the plan, the rest pull again (design doc 4.5).
-  if mode == "heroic" then
+  if g.ranked(mode) then
     for i = #prep.ids, 1, -1 do local c = g.byId(st, prep.ids[i]) if not c or c.benched then table.remove(prep.ids, i) end end
   end
   B().crumb = "Prep · " .. b.name .. " (" .. g.MODES[mode].label .. ")"
@@ -92,6 +92,12 @@ function P.Prep(st, args)
     UI.button(x, 392, 152, 48, g.CARDS[id], function() prep.tactic = id; ns.Audio.Play("pick"); B().Render() end,
       { kind = on and "selected" or "normal", size = 14, tip = g.CARDS[id] .. ": " .. g.CARD_TEXT[id] })
     if on then UI.icon(x + 23, 409, 14, "check") end
+    -- War Room (guild hall): a second card on Normal, both at 60%.
+    if mode == "normal" and st.hall and (st.hall.warroom or 0) > 0 and not on then
+      local two = prep.tactic2 == id
+      UI.button(x + 126, 394, 22, 20, "2", function() prep.tactic2 = (prep.tactic2 == id) and nil or id; B().Render() end,
+        { size = 11, kind = two and "selected" or "normal", tip = two and "Second card (War Room): both cards work at 60%. Click to drop it." or "Add as the second card (War Room)" })
+    end
     -- The card's headline effect under it; the whole effect is in its tooltip.
     local short = string.match(g.CARD_TEXT[id], "^([^;]+)") or g.CARD_TEXT[id]
     UI.text(x, 444, short, { size = 11, col = on and "ink" or "muted", w = 152, justify = "CENTER" })
@@ -134,6 +140,24 @@ function P.Prep(st, args)
   UI.text(744, 475, cost .. " gold of " .. UI.money(st.gold), { size = 13 })
   local last = st.lastPrep[b.id .. ":" .. mode]
   if last and last.tactic == prep.tactic then UI.text(744, 494.5, "Same as last pull", { size = 11.5, col = "accent" }) end
+  -- An event for this pull (design doc 9): a choice, or the free option happens.
+  local ev = g.PrepEvent(st, prep)
+  if ev and ev.id then
+    UI.panel(744, 392, 192, 62, "row", "accent")
+    UI.text(752, 396, ev.name, { size = 12, w = 178 })
+    for k, o in ipairs(ev.options) do
+      local chosen = (ev.choice or "ride") == o[1]
+      UI.button(750 + (k - 1) * 92, 418, #ev.options == 1 and 180 or 88, 30, #ev.options == 1 and o[2] or (o[1] == "pay" and ("Pay " .. (ev.payGold or 0) .. " g") or o[1] == "bench" and "Bench" or "Ride"),
+        function() g.ChooseEvent(st, o[1]); B().Render() end, { size = 11, kind = chosen and "selected" or "normal", tip = ev.text .. "\n" .. o[2] })
+    end
+  end
+  if st.hall and (st.hall.dummy or 0) > 0 then
+    UI.button(30, 508, 150, 24, "Training dummy", function()
+      local r = g.Dummy(st, prep)
+      if r.error then B().Toast(r.error) else B().Toast("The dummy says: " .. (r.result == "kill" and ("a kill in " .. r.rounds .. " rounds, " .. r.survivors .. " standing.") or (r.result .. ", boss at " .. r.bossPct .. "%."))) end
+      B().Render()
+    end, { size = 11, disabled = st.dummyDay == (st.days or 0), tip = "Run this pull with no consequences. Once a day." })
+  end
   UI.button(840, 462, 96, 52, "Pull", function() P.DoPull(st, prep) end, { kind = "primary", size = 22, disabled = problems[1] ~= nil, tip = problems[1] })
 end
 
@@ -393,6 +417,8 @@ function P.Results(st, args)
   if #out.quit > 0 then alerts[#alerts + 1] = table.concat(out.quit, " and ") .. " rage quit the guild" end
   if #out.benched > 0 then alerts[#alerts + 1] = "Benched until reset: " .. table.concat(out.benched, ", ") end
   local good = {}
+  if out.event then good[#good + 1] = out.event.name .. ": " .. (out.event.choice == "pay" and "paid" or out.event.choice == "bench" and "benched" or "rode it out") end
+  for _, a in ipairs(out.achievements or {}) do good[#good + 1] = "Achievement: " .. a.name .. "!" end
   if out.trash then
     local t = out.trash
     good[#good + 1] = "Two Hours of Trash: -" .. t.cost .. " g, -2 morale for " .. t.tired .. (#t.skipped > 0 and (" (" .. table.concat(t.skipped, ", ") .. " was AFK)") or "")

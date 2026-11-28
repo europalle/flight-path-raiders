@@ -2,7 +2,7 @@
 -- a short string that saves keep and players can send each other. Logs are never stored: playback rebuilds
 -- them by running the input again, and the checksum proves the rebuild matches (design doc 6.1).
 --
--- Format, version 1:   FPR1|<engine>|<boss>,<mode>,<tactic>,<seed>,<gl>,<cons>,<buffs>,<moments>,<key>,<affixes>|<raid>|<pairs>|<result>
+-- Format, version 1:   FPR1|<engine>|<boss>,<mode>,<tactic>,<seed>,<gl>,<cons>,<buffs>,<moments>,<key>,<tactic2>,<affixes>|<raid>|<pairs>|<result>
 --   raid:   characters joined by "/", each  name,class,spec,zone,flags,firegear,skill,fam,gl,morale,traits
 --   pairs:  a.b.v joined by "/"           result: k|w|e (kill, wipe, enrage), rounds, checksum
 -- Numbers are base 36. Classes, specs, tactics and traits are indexes into the engine's own sorted
@@ -60,7 +60,7 @@ function R.Encode(input, result)
   local ci, ti, tri, bi, mi, zi = index(T.classes), index(T.tactics), index(T.traits), index(T.bosses), index(T.modes), index(T.zones)
   local head = table.concat({ b36(bi[input.boss]), b36(mi[input.mode]), b36(ti[input.tactic]), b36(input.seed), b36(input.gl or 60),
     b36(bits(input.consumables, CONS)), b36(bits(input.buffs, BUFFS)), input.moments == false and "0" or "",
-    o36(input.key), table.concat((function() local ai, t = index(sortedKeys(ns.Data.AFFIXES or {})), {} for k, a in ipairs(input.affixes or {}) do t[k] = b36(ai[a]) end return t end)(), ".") }, ",")
+    o36(input.key), input.tactic2 and b36(ti[input.tactic2]) or "", table.concat((function() local ai, t = index(sortedKeys(ns.Data.AFFIXES or {})), {} for k, a in ipairs(input.affixes or {}) do t[k] = b36(ai[a]) end return t end)(), ".") }, ",")
   local raid = {}
   for i, c in ipairs(input.raid) do
     local tr = {}
@@ -92,10 +92,11 @@ function R.Decode(s)
       consumables = unbits(n36(h[6]), CONS), buffs = unbits(n36(h[7]), BUFFS), raid = {}, pairs = {} }
     if h[8] == "0" then input.moments = false end
     input.key = on36(h[9])                                    -- keystones (engine 11): key level and affixes
-    if h[10] and h[10] ~= "" then
+    if h[10] and h[10] ~= "" then input.tactic2 = T.tactics[n36(h[10]) + 1] end   -- War Room (engine 13)
+    if h[11] and h[11] ~= "" then
       local al = sortedKeys(ns.Data.AFFIXES)
       input.affixes = {}
-      for _, a in ipairs(split(h[10], ".")) do input.affixes[#input.affixes + 1] = al[n36(a) + 1] end
+      for _, a in ipairs(split(h[11], ".")) do input.affixes[#input.affixes + 1] = al[n36(a) + 1] end
     end
     for i, e in ipairs(split(f[4], "/")) do
       local c = split(e, ",")

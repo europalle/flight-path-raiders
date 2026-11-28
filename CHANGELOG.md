@@ -2,6 +2,15 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.7.0-alpha (2026-11-28)
+
+- The Guild tab: once the guild averages level 60 and has a Normal kill, spend DKP on a guild hall. Barracks (+5 roster slots, twice), Tavern (one more recruit on offer, twice), Guild Bank, Training Dummy, War Room and Trophy Hall.
+- Guild Bank: 16 slots (a second tab for 3,500 gold). Bind on Equip drops (about one dungeon run in eight) and extra tomes go there; give, sell or keep them. When the bank is full, new items wait in a 5-item mailbox and expire after a few days.
+- Achievements and titles: 12 achievements, from First Blood to Won Loot Council Five Times. The codex counts the classes and traits you have recruited.
+- Training Dummy: simulate a pull once a day with no gold, morale or lockout cost.
+- War Room: a second tactic card on Normal pulls (the "2" buttons on prep); both work at 60%. Engine 13.
+- Raid night events: about one Normal pull in three starts with something going wrong (a disconnect, missing flasks, a late tank, drama, a mage who wants to talk). Pick how to handle it on the prep screen.
+
 ## 0.6.0-alpha (2026-11-28)
 
 - Attunements: a new guild earns Heroic through the Molten Bore chain (a Scarlet keystone, a +3 keystone for the Core Shard, a word with a nervous dwarf, Normal Magmadad) and Onyxiety's Lair through its own six steps. Journal, Attunements shows both, with a Talk button for the talking steps. Every raider also needs one catch-up dungeon run before ranked raids. Guilds from older builds count as attuned.
