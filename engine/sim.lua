@@ -5,7 +5,7 @@
 local _, ns = ...
 if not ns then ns = FPR_ENGINE or {}; FPR_ENGINE = ns end  -- in WoW the addon's private table; in tests a global
 
-ns.ENGINE_VERSION = 10  -- 10: traits and morale; 9: Normal per boss, softer card checks; 8: input checks, gear band in the engine, stronger checksum, moments only in Normal (7: per-character gear, frames)
+ns.ENGINE_VERSION = 11  -- 11: keystones (key level, affixes, dungeon bosses); 10: traits and morale; 9: Normal per boss, softer card checks; 8: input checks, gear band in the engine, stronger checksum, moments only in Normal (7: per-character gear, frames)
 
 local floor = math.floor
 local function idiv(a, b) return floor(a / b) end
@@ -194,6 +194,12 @@ function ns.Simulate(inputs)
 
   local boss_hp = pm(boss_def.hp, mode.hp)
   if inputs.mode == "normal" and boss_def.normal_hp then boss_hp = pm(boss_hp, boss_def.normal_hp) end  -- per-boss Normal tuning
+  -- Keystones (design doc 7): +8% enemy health and damage per key level above 2, added up. Affixes on top.
+  local affix = {}
+  for i = 1, #(inputs.affixes or {}) do affix[inputs.affixes[i]] = true end
+  local keymul = 1000 + D.KEYSTONE.per_level * math.max(0, (inputs.key or 2) - 2)
+  if inputs.mode == "keystone" then boss_hp = pm(boss_hp, keymul) end
+  if affix.tyrannical then boss_hp = pm(boss_hp, 1000 + D.AFFIXES.tyrannical.hp) end
   local boss = { name = boss_def.name, maxhp = boss_hp, submerged = false }
   boss.hp = boss.maxhp
   local adds = {}
@@ -204,6 +210,8 @@ function ns.Simulate(inputs)
     for a = 1, n do
       local ahp = pm(hp, mode.hp)
       if inputs.mode == "normal" and boss_def.normal_hp then ahp = pm(ahp, boss_def.normal_hp) end
+      if inputs.mode == "keystone" then ahp = pm(ahp, keymul) end
+      if affix.fortified then ahp = pm(ahp, 1000 + D.AFFIXES.fortified.hp) end
       adds[#adds + 1] = { hp = ahp, maxhp = ahp, alive = true, frozen = 0, held = 0, died = 0 }
     end
     local first = #adds - n + 1
@@ -211,8 +219,10 @@ function ns.Simulate(inputs)
     if has["warlock:demonology"] and adds[first + 1] then adds[first + 1].held = 4 end
     if has["hunter:beastmastery"] and adds[first + 2] then adds[first + 2].held = 2 end
   end
+  local peer = 0  -- Peer Pressure stacks: each dead enemy makes the rest of its pack hit harder
   local function add_dies(ad)
     ad.alive = false; ad.died = round
+    if affix.peer_pressure then peer = peer + 1 end
     log(27, 0, 0, string.upper(string.sub(add_name, 1, 1)) .. string.sub(add_name, 2) .. " dies.")
   end
 
@@ -403,12 +413,23 @@ function ns.Simulate(inputs)
     end
   end
   if pulls_early then log(52, 0, 0, "Someone pulled before the healers finished drinking.") end
+  -- Affixes that act before the pull (keystones only; they never touch an affix-free fight's RNG).
+  if affix.lag_spike and #raid > 0 then
+    local p = raid[rng:int(#raid)]
+    p.skip_from, p.skip_to = 1, 1
+    log(70, p.slot, 0, "Lag Spike: " .. p.name .. " is still loading in.")
+  end
+  if affix.summoning_stone and not has["warlock"] and #raid > 0 then
+    local p = raid[rng:int(#raid)]
+    p.skip_from, p.skip_to = 1, 2
+    log(71, p.slot, 0, "The summoning stone is broken and nobody can summon. " .. p.name .. " runs there.")
+  end
 
   -- The fight context the boss mechanics (engine/bosses.lua) work on.
   local F = { boss_def = boss_def, boss = boss, adds = adds, raid = raid, rng = rng, inputs = inputs, mode = mode, tac = tac,
     D = D, TR = TR, has = has, log = log, spawn_adds = spawn_adds, add_dies = add_dies, alive_in = alive_in,
     most_injured = most_injured, damage = damage, kill = kill, boss_hit = boss_hit,
-    round = 0, mode_dmg = 0, cursed_until = 0, bomb = nil, pups_done = false, kick_ready_round = 1 }
+    affix = affix, round = 0, mode_dmg = 0, cursed_until = 0, bomb = nil, pups_done = false, kick_ready_round = 1 }
   local hooks = ns.BossHooks.run
 
   local result = "enrage"
@@ -421,6 +442,8 @@ function ns.Simulate(inputs)
     end
     local mode_dmg = mode.dmg
     if inputs.mode == "normal" and boss_def.normal_dmg then mode_dmg = pm(mode_dmg, boss_def.normal_dmg) end
+    if inputs.mode == "keystone" then mode_dmg = pm(mode_dmg, keymul) end
+    if affix.tilted and boss.hp * 1000 < boss.maxhp * D.AFFIXES.tilted.below then mode_dmg = pm(mode_dmg, 1000 + D.AFFIXES.tilted.dmg) end
     F.mode_dmg = mode_dmg
 
     -- 1. The boss acts.
@@ -466,8 +489,9 @@ function ns.Simulate(inputs)
     local frost_slow = has["mage:frost"]
     for a = 1, #adds do
       local ad = adds[a]
-      if ad.alive and ad.frozen == 0 and ad.held == 0 then
+      if ad.alive and ad.frozen == 0 and ad.held == 0 and not ad.orb then
         local hit = pm(boss_def.add_hit, mode_dmg)
+        if peer > 0 then hit = pm(hit, 1000 + D.AFFIXES.peer_pressure.dmg * peer) end
         if frost_slow then hit = pm(hit, 850) end
         if boss_def.add_aoe then  -- pups pulse fire on the whole raid
           local list = alive_in(nil)

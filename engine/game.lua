@@ -1028,6 +1028,104 @@ function G.NewDay(st)
   rollTavern(st); G.RollQuests(st)
 end
 
+-- ---------------------------------------------------------------- keystones (design doc 7, engine 11)
+G.DUNGEONS = {
+  { id = "deadlines", name = "The Deadlines", bosses = { "foreman_overtime", "captain_greenscreen", "van_grief" } },
+  { id = "gnomeregret", name = "Gnomeregret", bosses = { "grubbish", "electro_executioner", "thermostatt" } },
+  { id = "scarlet", name = "Scarlet Monotony", bosses = { "lockedin", "arcanist_donut", "moanraine" } },
+}
+G.AFFIX_BASE = { "fortified", "tyrannical" }
+G.AFFIX_WEEKLY = { "peer_pressure", "tilted", "floor_is_lava", "orbs", "bleeding_edge", "lag_spike", "summoning_stone" }
+G.AFFIX_TEXT = {
+  fortified = { "Fortified Trash", "Non-boss enemies have 30% more health." },
+  tyrannical = { "Tyrannical Raid Leader", "Bosses have 30% more health; kills give +10 morale." },
+  peer_pressure = { "Peer Pressure", "When an enemy dies, the rest of its pack hits 10% harder." },
+  tilted = { "Tilted", "Enemies below 30% health deal 50% more damage." },
+  floor_is_lava = { "Floor Is Lava", "The Ranged zone takes ground damage every round. Stands in Fire doubles it." },
+  orbs = { "Orbs Nobody Kills", "Every 3 rounds an orb appears; if it isn't killed by the next round, everyone takes damage." },
+  bleeding_edge = { "Bleeding Edge", "Anyone below 90% health bleeds until healed to full." },
+  lag_spike = { "Lag Spike", "One random character skips the first round." },
+  summoning_stone = { "Summoning Stone Broken", "Without a warlock, one character arrives two rounds late." },
+}
+G.KEY = { start = 2, maxRounds = 60, gold = 45, goldPer = 5, dkp = 5, dkpWeek = 50, item = { 50, 62 } }
+-- This week's pair, the same for every guild with the same weekly seed (design doc 2).
+function G.WeekAffixes(st)
+  local wk = st.week + (st.seed % 97)
+  return { G.AFFIX_BASE[1 + (wk % 2)], G.AFFIX_WEEKLY[1 + sideRoll(st, wk * 977, #G.AFFIX_WEEKLY)] }
+end
+local function keyState(st)
+  st.keystone = st.keystone or { level = G.KEY.start, best = 0, dkpWeek = 0, dungeon = 1 }
+  return st.keystone
+end
+function G.KeystoneInfo(st) local k = keyState(st) return { level = k.level, best = k.best, dkpWeek = k.dkpWeek, dungeon = k.dungeon, affixes = G.WeekAffixes(st) } end
+-- The default party: the best-geared tank and healer, then the three best-geared damage dealers, all level 60.
+function G.KeystonePrep(st, dungeon)
+  local k = keyState(st)
+  dungeon = dungeon or k.dungeon
+  local avail = filter(st.roster, function(c) return G.level(c) >= G.LEVEL.cap end)
+  local function best(r, n)
+    local l = sortedBy(filter(avail, function(c) return G.role(c.cls, c.spec) == r end), G.gearLevel)
+    local out = {} for i = 1, math.min(n, #l) do out[i] = l[i] end return out
+  end
+  local chosen = {}
+  for _, l in ipairs({ best("tank", 1), best("healer", 1), best("damage", 3) }) do for _, c in ipairs(l) do chosen[#chosen + 1] = c end end
+  local prep = { dungeon = dungeon, boss = G.DUNGEONS[dungeon].bosses[1], mode = "keystone", ids = {}, zones = {}, tactic = "spread",
+    cons = { food = false, elixirs = false, flasks = false }, potions = {}, fireOn = {}, buffs = {} }
+  for i, c in ipairs(chosen) do prep.ids[i] = c.id; prep.zones[K(c.id)] = G.defaultZone(c); prep.fireOn[K(c.id)] = 0 end
+  return prep
+end
+function G.KeystoneProblems(st, prep)
+  local out = {}
+  if #prep.ids ~= 5 then out[#out + 1] = "Keystones take 5." end
+  for i = 1, #prep.ids do
+    local c = byId(st, prep.ids[i])
+    if not c then out[#out + 1] = "Someone in the party has left." elseif G.level(c) < G.LEVEL.cap then out[#out + 1] = c.name .. " is level " .. G.level(c) .. ": keystones need 60." end
+  end
+  return out
+end
+-- Runs the key: three boss fights in a row with this week's affixes. A wipe, or more than 60 rounds in all,
+-- fails it (decided 2026-11-19). Clear: the key goes up one level; fail: down one (never below 2).
+function G.Keystone(st, prep)
+  local probs = G.KeystoneProblems(st, prep)
+  if #probs > 0 then return { error = probs[1] } end
+  local k = keyState(st)
+  local D = G.DUNGEONS[prep.dungeon]
+  local affixes = G.WeekAffixes(st)
+  local out = { dungeon = D.name, level = k.level, affixes = affixes, fights = {}, rounds = 0 }
+  local ok = true
+  for i, boss in ipairs(D.bosses) do
+    local p = copy(prep); p.boss = boss
+    local input = buildInput(st, p, rint(st, 2147483000))
+    input.mode = "keystone"; input.key = k.level; input.affixes = affixes
+    local s = G.Summary(ns.Simulate(input))
+    out.rounds = out.rounds + s.rounds
+    out.fights[i] = { boss = ns.Data.BOSSES[boss].name, result = s.result, rounds = s.rounds, survivors = s.survivors, checksum = s.checksum }
+    if s.result ~= "kill" then ok = false; break end
+  end
+  if ok and out.rounds > G.KEY.maxRounds then ok = false; out.timeout = true end
+  out.result = ok and "clear" or "fail"
+  out.levels = awardXP(st, prep.ids, ok and G.LEVEL.xp.dungeon or G.LEVEL.xp.wipe)
+  if ok then
+    out.gold = G.KEY.gold + G.KEY.goldPer * k.level; st.gold = st.gold + out.gold
+    out.dkp = math.max(0, math.min(G.KEY.dkp, G.KEY.dkpWeek - k.dkpWeek)); k.dkpWeek = k.dkpWeek + out.dkp; st.dkp = st.dkp + out.dkp
+    if affixes[1] == "tyrannical" then for i = 1, #prep.ids do local c = byId(st, prep.ids[i]) c.morale = math.min(100, c.morale + 10) end end
+    local slot = pick(st, { "weapon", "armor", "trinket" })
+    local names = { weapon = { "Key Ring of Smiting" }, armor = { "Timer-Proof Tabard" }, trinket = { "Pocket Hourglass" } }
+    local lvl = math.min(G.KEY.item[2], G.KEY.item[1] + k.level)
+    local it = { name = names[slot][1], slot = slot, lvl = lvl, q = "rare", from = D.name .. " +" .. k.level }
+    if slot == "armor" then it.type = pick(st, { "plate", "mail", "leather", "cloth" }) end
+    it.eligible = copy(prep.ids); it.assign = suggest(st, it, it.eligible)
+    st.pending[#st.pending + 1] = it; out.item = it
+    k.best = math.max(k.best, k.level); k.level = k.level + 1
+    out.quests = questEvent(st, "dungeon", { ids = prep.ids })
+  else
+    k.level = math.max(G.KEY.start, k.level - 1)
+    out.quests = {}
+  end
+  out.next = k.level
+  return out
+end
+
 -- ---------------------------------------------------------------- DKP store (design doc 8, decided 2026-11-19)
 -- Pick a boss you have killed and a slot; you get that boss's item for the highest mode you have cleared on it.
 function G.TokenLevel(st, boss)
@@ -1130,6 +1228,7 @@ function G.EndWeek(st)
   for _, e in pairs(st.bonds) do e.week = 0 end
   for _, b in ipairs(G.BOSSES) do local p = st.progress[b.id] p.normalWeek = false; p.heroicWeek = false; p.heroicWipes = 0 end
   st.score = { kills = 0, wipes = 0, rounds = 0 }
+  if st.keystone then st.keystone.dkpWeek = 0 end
   G.NewDay(st)
   local msg = "Week " .. st.week .. ". Lockouts reset and benched raiders are back."
   if #quits > 0 then msg = msg .. " Morale got too low: " .. table.concat(quits, " and ") .. " left the guild." end

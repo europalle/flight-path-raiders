@@ -8,6 +8,7 @@ for season = 1, 3 do
   for w = 1, 6 do
     local sum = 0
     for d = 1, 8 do G.Dungeon(st); if d < 7 then G.NewDay(st) end end
+    for _ = 1, 2 do local o = G.Keystone(st, G.KeystonePrep(st)); for _, f in ipairs(o.fights or {}) do sum = (sum * 31.0 + f.checksum) % 2147483647 end end
     if #st.roster < 12 and #st.tavern > 0 then G.Hire(st, 1) end
     for _, mode in ipairs({ "normal", "heroic" }) do
       for _, b in ipairs(G.BOSSES) do

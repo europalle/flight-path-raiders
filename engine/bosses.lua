@@ -199,13 +199,60 @@ M.frown = { key = "frown", after_melee = function(F)
   for i = 1, #list do F.damage(list[i], amt, 68, false, true) end
 end }
 
+-- A pack of trash with the boss (dungeon bosses): spawned at the pull, no revives.
+M.pack = { key = "pack", start = function(F)
+  local B = F.boss_def
+  if F.round == 1 then
+    F.spawn_adds(B.pack, B.add_hp)
+    F.log(72, B.pack, 0, F.boss.name .. " brings " .. B.pack .. " friends.")
+  end
+end }
+
+-- ---------------------------------------------------------------- keystone affixes (switched on by F.affix)
+-- Floor Is Lava: the Ranged zone takes ground damage every round; Stands in Fire doubles it.
+M.floor_is_lava = { affix = "floor_is_lava", after_melee = function(F)
+  local list = F.alive_in("ranged")
+  local amt = pm(F.mode_dmg, F.D.AFFIXES.floor_is_lava.dmg)
+  for i = 1, #list do
+    local v = list[i]
+    if not v.tr.never_stands_in_fire then F.damage(v, v.tr.stands_in_fire and amt * 2 or amt, 73, true, true) end
+  end
+end }
+-- Orbs Nobody Kills: an orb every few rounds; alive at the next round's end, it hits everyone.
+M.orbs = { affix = "orbs", start = function(F)
+  local A = F.D.AFFIXES.orbs
+  if F.round % A.every == 0 then
+    F.spawn_adds(1, A.hp); F.orb = F.adds[#F.adds]; F.orb.orb = true; F.orb.held = 0; F.orb.frozen = 0; F.orb_round = F.round
+    F.log(74, 0, 0, "An orb appears. Nobody looks at it.")
+  end
+end, round_end = function(F)
+  local o = F.orb
+  if o and o.alive and F.round > F.orb_round then
+    o.alive = false; F.orb = nil
+    local list = F.alive_in(nil)
+    local amt = pm(F.mode_dmg, F.D.AFFIXES.orbs.dmg)
+    F.log(75, #list, 0, "The orb explodes on everyone.")
+    for i = 1, #list do F.damage(list[i], amt, 75, false, true) end
+  end
+end }
+-- Bleeding Edge: everyone below 90% health bleeds until topped up.
+M.bleeding_edge = { affix = "bleeding_edge", round_end = function(F)
+  local A = F.D.AFFIXES.bleeding_edge
+  local list = F.alive_in(nil)
+  local amt = pm(F.mode_dmg, A.dmg)
+  for i = 1, #list do
+    local v = list[i]
+    if v.hp * 1000 < v.maxhp * A.below then F.damage(v, amt, 76, false, true) end
+  end
+end }
+
 -- The order each phase runs its mechanics in.
 local PHASES = {
-  start = { "submerge", "pups", "interns", "curse" },
+  start = { "submerge", "pups", "interns", "curse", "pack", "orbs" },
   before_melee = { "throw" },
-  after_melee = { "splash", "bomb", "volley", "frown" },
+  after_melee = { "splash", "bomb", "volley", "frown", "floor_is_lava" },
   hit_add = { "interns" },
-  round_end = { "pups" },
+  round_end = { "pups", "orbs", "bleeding_edge" },
 }
 ns.BossHooks = {
   mechanics = M,
@@ -213,7 +260,7 @@ ns.BossHooks = {
     local list = PHASES[phase]
     for i = 1, #list do
       local m = M[list[i]]
-      if F.boss_def[m.key] then m[phase](F, a, b) end
+      if (m.key and F.boss_def[m.key]) or (m.affix and F.affix[m.affix]) then m[phase](F, a, b) end
     end
   end,
 }

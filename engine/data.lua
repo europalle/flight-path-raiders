@@ -141,6 +141,30 @@ D.BOSSES = {
   },
 }
 
+-- Dungeon bosses for keystones (design doc 7, engine 11). Five characters, so smaller numbers than the raid.
+-- Each reuses a raid mechanic field or a pack of trash. TUNING ASSUMPTIONS, first pass 2026-11-28.
+D.DUNGEON_BOSSES = {
+  foreman_overtime = { name = "Foreman Overtime", hp = 2700, melee = 160, pack = 3, add_hp = 260, add_hit = 40, add_name = "a tired miner" },
+  captain_greenscreen = { name = "Captain Greenscreen", hp = 3000, melee = 150, splash = 250 },
+  van_grief = { name = "Edwin Van Grief", hp = 3300, melee = 170, bomb = 190, bomb_others = 600 },
+  grubbish = { name = "Grubbish", hp = 2700, melee = 150, pack = 4, add_hp = 210, add_hit = 30, add_name = "a soggy gnome" },
+  electro_executioner = { name = "Electro-Executioner 9001", hp = 3100, melee = 160, volley = 20 },
+  thermostatt = { name = "Mekgineer Thermostatt", hp = 3300, melee = 170, frown = 220, curse_every = 4, curse_rounds = 2, decursed_rounds = 1 },
+  lockedin = { name = "Houndmaster Lockedin", hp = 2700, melee = 150, pack = 3, add_hp = 260, add_hit = 40, add_name = "a hound" },
+  arcanist_donut = { name = "Arcanist Donut", hp = 3000, melee = 140, splash = 240 },
+  moanraine = { name = "Commander Moanraine", hp = 3400, melee = 170, pups = 1, add_hp = 1300, add_hit = 80, pup_window = 2, add_name = "High Inquisitor Whitemayo" },
+}
+for k, v in pairs(D.DUNGEON_BOSSES) do v.dungeon = true; D.BOSSES[k] = v end
+D.MODES.keystone = { hp = 1000, dmg = 1000, throw = 700 }
+D.KEYSTONE = { per_level = 80 }  -- +8% enemy health and damage per key level above 2, added up
+-- Affixes (design doc 7, B.1). Per-mille.
+D.AFFIXES = {
+  fortified = { hp = 300 }, tyrannical = { hp = 300 },
+  peer_pressure = { dmg = 100 }, tilted = { below = 300, dmg = 500 }, floor_is_lava = { dmg = 90 },
+  orbs = { every = 3, hp = 300, dmg = 160 }, bleeding_edge = { below = 900, dmg = 70 },
+  lag_spike = {}, summoning_stone = {},
+}
+
 -- Fire resistance (Tuning pass 3). Each gear piece: +60 resistance and -3% power. Paladin aura or
 -- shaman totem: +40 for the raid (they don't stack). Every 10 resistance cuts fire damage by 3.5%,
 -- capped at 60%. Fire = lava throw, Magma Splash, fire adds; fire ignores armour.
