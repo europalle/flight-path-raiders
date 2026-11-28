@@ -315,5 +315,23 @@ check("opened for the first time in combat, the board leaves keyboard input alon
       L2.eval("FlightPathRaidersBoard:IsShown() and rawget(FlightPathRaidersBoard, '_keyboard') == nil"))
 L2.execute("WOW_COMBAT = false; WOW_FIRE('PLAYER_REGEN_ENABLED')")
 check("and turns it on when combat ends", L2.eval("rawget(FlightPathRaidersBoard, '_keyboard') == true"))
+# Keyboard reach on every page (Phase 4 gate check 5): Tab visits every visible button.
+L.execute("FPR_NS.Board.Go('Hub')")
+reach = L.eval("""function(page, args)
+  FPR_NS.Board.Go(page, args)
+  local want, seen = {}, {}
+  if not FlightPathRaidersBoard:IsShown() then FPR_NS.Board.Toggle(); FPR_NS.Board.Go(page, args) end
+  for _, b in ipairs(WOW_BUTTONS()) do if b._scripts and b._scripts.OnClick then want[b] = true end end
+  local n = 0 for _ in pairs(want) do n = n + 1 end
+  for i = 1, n + 4 do WOW_KEY('TAB'); local f = FPR_NS.Board.focused; if f then seen[f] = true end end
+  local missing = {}
+  for b in pairs(want) do if not seen[b] then missing[#missing + 1] = tostring(rawget(b, 'labelText') or rawget(b, 'tip')) end end
+  WOW_KEY('ESCAPE')
+  return #missing == 0, table.concat(missing, ', '), n
+end""")
+for page in ("Hub", "Roster", "Tavern", "Journal", "Guild", "Boards", "Keystone", "Settings"):
+    ok, miss, n = reach(page, None)
+    check(f"keyboard reach: every button on {page} ({n})", ok and n > 0, miss)
+L.execute("FPR_NS.Board.Go('Hub')")
 print("Addon test:", "all passed" if not fails else f"{len(fails)} failed")
 sys.exit(1 if fails else 0)

@@ -2,6 +2,12 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.0-alpha (2026-11-28)
+
+- Economy pass from a season bot that plays 10 weeks from level 10: dungeon runs paid far too much for 30 seconds. A run now brings a twentieth of a dungeon's gold, experience and drops (10 runs still take 5 minutes). An hour in the air earns about 600 gold.
+- Guild hall prices: Barracks 90 and 220, Tavern 70 and 180, Training Dummy 130, War Room 180 DKP.
+- More DKP before Heroic: Normal first kills give 8 DKP (was 5), and keystones give up to 70 DKP a week (was 50).
+
 ## 0.8.0-alpha (2026-11-28)
 
 - Leaderboards: a Boards tab with this week's Heroic and Mythic boards (each raid), the season's keystone ladder, the hall of fame and the hall of shame. Your ranked runs and your best key post to the guild by themselves; every guildie's addon replays each record against that week's seed and keeps it only if it checks out.

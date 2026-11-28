@@ -1,0 +1,29 @@
+Season bot: 40 guilds, 10 weeks each from a new level-10 guild (2026-11-28, 30 s)
+First guild week by week:
+w1 gold 1607 dkp 41 (+41) level 60.0 gear 43.1 roster 14 key +2 hall -
+w2 gold 4363 dkp 6 (+105) level 60.0 gear 54.9 roster 14 key +2 hall -
+w3 gold 7438 dkp 46 (+110) level 60.0 gear 56.8 roster 14 key +4 hall -
+w4 gold 10441 dkp 8 (+182) level 60.0 gear 59.9 roster 14 key +10 hall -
+w5 gold 13928 dkp 14 (+186) level 60.0 gear 61.9 roster 14 key +10 hall -
+w6 gold 17641 dkp 57 (+173) level 60.0 gear 63.2 roster 14 key +14 hall -
+w7 gold 20774 dkp 57 (+180) level 60.0 gear 64.4 roster 14 key +10 hall -
+w8 gold 24750 dkp 70 (+203) level 60.0 gear 65.4 roster 14 key +16 hall done w8
+w9 gold 28168 dkp 138 (+188) level 60.0 gear 66.5 roster 14 key +16 hall done w8
+w10 gold 31594 dkp 104 (+166) level 60.0 gear 66.9 roster 14 key +18 hall done w8
+mythic lab: baron: Pick at least one raider.
+mythic lab: baron: Pick at least one raider.
+mythic lab: baron: Pick at least one raider.
+mythic lab: baron: Pick at least one raider.
+  of which dungeon runs 451, keystones 154 an hour
+gold an hour in the air 607 (target 625 +-20%), on raid night -766
+DKP a week once Heroic is open 162 (target 150 +-20%)
+hall (920 DKP, without the bank) finished in week 7.7 (target 6-8); with the bank, week 8.5
+level 60 by week 1.0, Heroic Ragnaroast week 7.9, Mythic Ragnaroast week 11.0, Onyxiety week 5.2
+normal first pull on each boss, right card: 134 of 191 kill (70%)
+heroic first pull on each boss, right card: 113 of 189 kill (60%)
+mythic first pull on each boss, right card: 2 of 4 kill (50%)
+mythicEntry first pull on each boss, right card: 5 of 200 kill (3%)
+mythicFewWeeks first pull on each boss, right card: 34 of 184 kill (18%)
+used: DKP store 208, Onyxiety kill 189, achievement 40, attunement talk 80, bank: gave a BoE 3, bank: sold 159, codex 40, day 2400, event played 696, event: disconnect 273, event: drama 29, event: flasks 279, event: mage 19, event: tank 96, expedition 28800, hall: bank 40, hall: barracks 80, hall: dummy 40, hall: tavern 80, hall: trophy 40, hall: warroom 40, heroic kill 996, heroic wipe 394, keystone cleared 3484, keystone failed 3008, mythic kill 3, mythic wipe 19, normal kill 1989, normal wipe 61, quest done 624, ranked record verified 343, respec (tome) 280, tavern hire 126, training dummy 1214, trash gauntlet 651, weekly chest 381
+targets: all on target
+season: ok

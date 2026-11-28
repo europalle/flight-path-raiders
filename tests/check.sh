@@ -11,7 +11,7 @@ run_lupa() {  # $1 = lupa module, $2 = test file
 python3 - "$1" "$2" <<PY
 import importlib, sys, json
 L = importlib.import_module("lupa." + sys.argv[1]).LuaRuntime()
-for f in json.loads('$ENGINE') + (["tests/fixtures.lua"] if sys.argv[2] in ("tests/run.lua", "tests/replay_test.lua") else []) + (["engine/game.lua", "engine/ladder.lua"] if sys.argv[2] in ("tests/game_run.lua", "tests/ladder_test.lua") else []): L.execute(open(f).read())
+for f in json.loads('$ENGINE') + (["tests/fixtures.lua"] if sys.argv[2] in ("tests/run.lua", "tests/replay_test.lua") else []) + (["engine/game.lua", "engine/ladder.lua"] if sys.argv[2] in ("tests/game_run.lua", "tests/ladder_test.lua", "tests/season_bot.lua") else []): L.execute(open(f).read())
 print(L.execute(open(sys.argv[2]).read()))
 PY
 }
@@ -31,6 +31,10 @@ echo "$r51" | grep -q "^FAIL" && { echo "$r51"; echo "FAIL: replay records"; exi
 l51=$(run_lupa lua51 tests/ladder_test.lua); ljit=$(run_lupa luajit21 tests/ladder_test.lua); lfen=$(node tests/game_fengari.js tests/ladder_test.lua)
 [ "$l51" == "$ljit" ] && [ "$l51" == "$lfen" ] || { echo "MISMATCH ladder records between Lua 5.1, LuaJIT and Fengari"; diff <(echo "$l51") <(echo "$lfen") | head; exit 1; }
 echo "$l51" | grep -q "^FAIL" && { echo "$l51"; echo "FAIL: ladder records"; exit 1; }
+# A whole season from level 10 with every system (tests/season_bot.lua, one guild): no errors, same in every runtime.
+b51=$(run_lupa lua51 tests/season_bot.lua); bjit=$(run_lupa luajit21 tests/season_bot.lua); bfen=$(node tests/game_fengari.js tests/season_bot.lua)
+[ "$b51" == "$bjit" ] && [ "$b51" == "$bfen" ] || { echo "MISMATCH season bot between Lua 5.1, LuaJIT and Fengari"; diff <(echo "$b51") <(echo "$bfen") | head; exit 1; }
+echo "$b51" | grep -q "^season: ok" || { echo "$b51"; echo "FAIL: season bot"; exit 1; }
 golden="engine $version
 $g51
 $f51"
@@ -47,4 +51,4 @@ elif [ "$golden" != "$(cat tests/golden.txt)" ]; then
   fi
   echo "FAIL: engine $version gives new results (saved: engine $saved_version). If intended, run tests/check.sh --update."; exit 1
 fi
-echo "OK: engine $version, Lua 5.1, LuaJIT and Fengari agree on $(echo "$g51" | wc -l) golden fights, the fuzz run and $(echo "$s51" | wc -l) weeks of scripted seasons and the replay record and ladder tests, and match the saved results"
+echo "OK: engine $version, Lua 5.1, LuaJIT and Fengari agree on $(echo "$g51" | wc -l) golden fights, the fuzz run and $(echo "$s51" | wc -l) weeks of scripted seasons and the replay record, ladder and season tests, and match the saved results"

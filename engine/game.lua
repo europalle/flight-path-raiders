@@ -41,7 +41,7 @@ G.ECON = {
   startGold = 300,
   quest = { gold = 30, dkp = 2, perDay = 3 },              -- daily quests (design doc 2, Phase 4 decision 2026-11-19)
   tokens = { trinket = 40, armor = 80, weapon = 120 },     -- DKP store: a boss's item for the highest mode cleared
-  normalFirst = { gold = 40, dkp = 5 }, normalReclear = 5, heroicKill = { gold = 60, dkp = 15 },
+  normalFirst = { gold = 40, dkp = 8 }, normalReclear = 5, heroicKill = { gold = 60, dkp = 15 },
   dungeon = { gold = { 35, 45 }, itemLvl = { 50, 56 } },  -- unlimited runs (design doc 2)
   cauldron = { food = 10, elixirs = 30, flasks = 75 }, potion = 15, worldBuff = 250, fireGear = 120,
   reroll = 25, rosterMax = 15, dismissBack = 25,
@@ -1248,24 +1248,29 @@ function G.DungeonParty(st)
   return ids
 end
 -- Dungeons are unlimited (design doc 2). Gold and gear scale with the party's level: about 5 gold at level 15.
-function G.Dungeon(st, ids)
+-- scale (per mille, default 1000) is how much of a full dungeon this run is worth: an expedition run takes 30
+-- seconds where a dungeon was priced at 5 minutes, so it brings a share of the gold, the experience and the drops.
+function G.Dungeon(st, ids, scale)
+  scale = scale or 1000
   ids = ids or G.DungeonParty(st)
   if #ids < 1 then return { error = "Pick a party." } end
   local D = G.ECON.dungeon
   local L = avgLevel(st, ids)
   local gold = rrange(st, D.gold[1], D.gold[2])
   if L < G.LEVEL.cap then gold = math.max(1, round(gold * math.max(10, (L - 10) * 2) / 100)) end
+  if scale < 1000 then gold = math.max(1, round(gold * scale / 1000)) end
   st.gold = st.gold + gold
   st.dungeonRuns = (st.dungeonRuns or 0) + 1
   local out = { gold = gold, party = ids }
-  out.levels = awardXP(st, ids, G.LEVEL.xp.dungeon)
-  if sideRoll(st, st.dungeonRuns, 100) < G.ECON.tomeChance then st.tomes = (st.tomes or 0) + 1; out.tome = true end
+  out.levels = awardXP(st, ids, round(G.LEVEL.xp.dungeon * scale / 1000))
+  if sideRoll(st, st.dungeonRuns, floor(100000 / scale)) < G.ECON.tomeChance then st.tomes = (st.tomes or 0) + 1; out.tome = true end
   -- Three bosses, one item each (design doc 8): two green, the last boss blue. Party only, sized to its level.
   local names = { weapon = { "Scarlet Monotony Mace", "Deadlines Pickaxe", "Ratchet's Wrench" }, armor = { "Robes of the Monotonous", "Gnomeregret Hand-me-downs", "Smoky Jerkin" },
     trinket = { "Lucky Coin", "Murloc Fin Charm", "Bent Spoon of Insight" } }
   local lo, hi = gearFor(L, D.itemLvl[1], D.itemLvl[2])
   out.items = {}
   for boss = 1, 3 do
+   if scale >= 1000 or rint(st, 1000) <= scale then
     local slot = pick(st, { "weapon", "armor", "trinket" })
     local rare = boss == 3
     local it = { name = pick(st, names[slot]), slot = slot, lvl = rrange(st, rare and lo or math.max(1, lo - 3), rare and hi or math.max(1, hi - 3)),
@@ -1276,10 +1281,11 @@ function G.Dungeon(st, ids)
     it.assign = suggest(st, it, it.eligible)
     -- About 1 in 8 dungeon drops is Bind on Equip: it can wait in the Guild Bank (design doc 4.3).
     if sideRoll(st, (st.dungeonRuns or 0) * 3 + boss, G.BANK.boeChance) == 0 then it.boe = true end
-    out.items[boss] = it
+    out.items[#out.items + 1] = it
     st.pending[#st.pending + 1] = it
+   end
   end
-  out.item = out.items[3]
+  out.item = out.items[#out.items]
   out.quests = questEvent(st, "dungeon", { ids = ids })
   for _, id in ipairs(ids) do local c = byId(st, id) if c and G.level(c) >= G.LEVEL.cap then c.caught = true end end
   out.attune = attuneEvent(st, "dungeon", {})
@@ -1363,7 +1369,9 @@ end
 -- quests, and one handout of the loot. Junk is sold on the way home; only upgrades come back, each already
 -- matched to the party member it helps most. `now` is passed in (the addon's clock, a bot's virtual clock),
 -- so the rules stay deterministic.
-G.EXPEDITION = { secPerRun = 30, runs = { 1, 5, 10 } }
+-- A run is 30 seconds (Director, 2026-11-28) and worth scale/1000 of a dungeon, so an hour of runs earns what an
+-- hour of dungeons was priced at (Tuning, season bot, 2026-11-28).
+G.EXPEDITION = { secPerRun = 30, runs = { 1, 5, 10 }, scale = 50 }
 function G.isAway(st, id)
   local e = st.expedition
   if not e then return false end
@@ -1390,7 +1398,7 @@ function G.Return(st, now, force)
   local out = { runs = e.runs, gold = 0, levels = {}, quests = {}, tomes = 0, sold = 0, soldGold = 0, items = {} }
   local ups = {}
   for r = 1, e.runs do
-    local o = G.Dungeon(st, e.ids)
+    local o = G.Dungeon(st, e.ids, G.EXPEDITION.scale)
     out.gold = out.gold + (o.gold or 0)
     for _, q in ipairs(o.quests or {}) do out.quests[#out.quests + 1] = q end
     for _, u in ipairs(o.levels or {}) do
@@ -1483,7 +1491,7 @@ G.AFFIX_TEXT = {
   lag_spike = { "Lag Spike", "One random character skips the first round." },
   summoning_stone = { "Summoning Stone Broken", "Without a warlock, one character arrives two rounds late." },
 }
-G.KEY = { start = 2, maxRounds = 60, gold = 45, goldPer = 5, dkp = 5, dkpWeek = 50, item = { 50, 62 } }
+G.KEY = { start = 2, maxRounds = 60, gold = 45, goldPer = 5, dkp = 5, dkpWeek = 70, item = { 50, 62 } }
 -- This week's pair, the same for every guild with the same weekly seed (design doc 2).
 function G.WeekAffixes(st)
   return G.AffixesFor(G.WeekOf(st))
@@ -1734,11 +1742,11 @@ end
 -- Bought with DKP, permanent. Every building waits until the roster averages level 60 and has killed its first
 -- Normal raid boss. The Guild Bank is a building too (design doc 4.3).
 G.HALL = {
-  { id = "barracks", name = "Barracks", text = "+5 roster slots", costs = { 100, 250 } },
-  { id = "tavern", name = "Tavern", text = "One more recruit on offer", costs = { 80, 200 } },
+  { id = "barracks", name = "Barracks", text = "+5 roster slots", costs = { 90, 220 } },
+  { id = "tavern", name = "Tavern", text = "One more recruit on offer", costs = { 70, 180 } },
   { id = "bank", name = "Guild Bank", text = "16 slots for spare gear and tomes, plus a 5-item mailbox", costs = { 150 } },
-  { id = "dummy", name = "Training Dummy", text = "Simulate a pull with no consequences, once a day", costs = { 150 } },
-  { id = "warroom", name = "War Room", text = "A second tactic card on Normal pulls; both work at 60%", costs = { 200 } },
+  { id = "dummy", name = "Training Dummy", text = "Simulate a pull with no consequences, once a day", costs = { 130 } },
+  { id = "warroom", name = "War Room", text = "A second tactic card on Normal pulls; both work at 60%", costs = { 180 } },
   { id = "trophy", name = "Trophy Hall", text = "Shows your best kills and titles to visiting guildies", costs = { 50 } },
 }
 G.HALL_BY = {}
