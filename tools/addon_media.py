@@ -47,6 +47,12 @@ def export(out_dir):
         im = trimmed(f)
         if name == "gem": im = gradmap(im, THEMES["light"]["gem"])
         save(fit(im, 32), "icon-" + name)
+    # Trait icons (Art, drawn in-house as SVG: art/tools/trait_icons.py).
+    import glob as _g
+    for f in sorted(_g.glob(os.path.join(ROOT, "art/kit/traits/*.png"))):
+        n = os.path.basename(f)[:-4]
+        if n.startswith("_"): continue
+        save(fit(Image.open(f).convert("RGBA"), 64), "trait-" + n)
     for theme, T in THEMES.items():
         tex = Image.open(os.path.join(ROOT, "art/source/gemini", T["tex"])).convert("RGB").resize((256, 256), Image.LANCZOS)
         save(tex.convert("RGBA"), f"bg-{theme}")

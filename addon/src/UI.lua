@@ -96,18 +96,18 @@ function UI.traitTip(c)
   for _, t in ipairs(c.traits or {}) do local tr = g.TRAITS[t] if tr then out[#out + 1] = "[" .. (UI.TRAIT_TAG[t] or "?") .. "] " .. tr.name .. ": " .. tr.text end end
   return #out > 0 and ("\n" .. table.concat(out, "\n")) or ""
 end
--- Small two-letter badges for each trait, so quirks show on every card (Director, 2026-11-28). The tooltip
--- spells them out. Placeholder until trait icons are drawn.
+-- Trait icons on every card, so quirks show at a glance (Director, 2026-11-28); the tooltip spells them out.
+-- The two-letter tags stay for tooltips and anywhere an icon doesn't fit.
 local TAG = { pulls_on_cooldown = "PC", needs_on_everything = "NE", stands_in_fire = "SF", never_stands_in_fire = "NF",
   afk_on_trash = "AF", main_spec_loot_only = "ML", raid_leaders_favourite = "RF", parse_goblin = "PG", alt_tabbed = "AT",
   partner_aggro = "PA", discord_lawyer = "DL", rage_quitter = "RQ", hardcore_andy = "HC", backseat_raid_leader = "BS",
   keyboard_turner = "KT", main_character = "MC", gear_score_elitist = "GS", pug_hero = "PH", pet_on_aggressive = "PT" }
 UI.TRAIT_TAG = TAG
-function UI.traitBadges(x, y, c)
+function UI.traitBadges(x, y, c, size)
+  size = size or 18
   for i, t in ipairs(c.traits or {}) do
     if i > 2 then break end
-    UI.rect(x + (i - 1) * 21, y, 20, 15, "ink", nil, "plate")
-    UI.text(x + (i - 1) * 21, y + 1, TAG[t] or "?", { size = 11, col = "panel", w = 20, justify = "CENTER" })
+    UI.tex(x + (i - 1) * (size + 3), y - 2, size, size, "trait-" .. t)
   end
 end
 -- An item's icon: armour by what the name says it is (sandals, helm, mitts), else by armour type (issue #36).
