@@ -10,9 +10,9 @@ s2 w3 gold 578 dkp 230 rng 1659684296 fights 1738401110 roster 11 morale 634
 s2 w4 gold 344 dkp 320 rng 411327815 fights 1865815096 roster 12 morale 834
 s2 w5 gold 497 dkp 431 rng 1426203796 fights 742304413 roster 12 morale 823
 s2 w6 gold 684 dkp 505 rng 176507962 fights 897898256 roster 12 morale 855
-s3 w1 gold 253 dkp 73 rng 428523643 fights 1676883360 roster 12 morale 758
+s3 w1 gold 253 dkp 73 rng 428523643 fights 1676886460 roster 12 morale 773
 s3 w2 gold 314 dkp 139 rng 748631229 fights 1937201880 roster 12 morale 556
 s3 w3 gold 217 dkp 213 rng 999393479 fights 313708993 roster 12 morale 630
-s3 w4 gold 397 dkp 309 rng 883666353 fights 1550677118 roster 11 morale 755
-s3 w5 gold 824 dkp 417 rng 933795400 fights 129252175 roster 11 morale 730
-s3 w6 gold 1010 dkp 509 rng 1100864872 fights 842294176 roster 11 morale 733
+s3 w4 gold 397 dkp 309 rng 883666353 fights 1550677118 roster 11 morale 763
+s3 w5 gold 824 dkp 417 rng 933795400 fights 1370617274 roster 11 morale 745
+s3 w6 gold 1010 dkp 509 rng 1100864872 fights 842294176 roster 11 morale 778
