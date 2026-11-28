@@ -47,8 +47,12 @@ def export(out_dir):
         im = trimmed(f)
         if name == "gem": im = gradmap(im, THEMES["light"]["gem"])
         save(fit(im, 32), "icon-" + name)
-    # Trait icons (Art, drawn in-house as SVG: art/tools/trait_icons.py).
     import glob as _g
+    # Dungeon boss portraits (Art, drawn in-house as SVG: art/tools/dungeon_bosses.py).
+    for f in sorted(_g.glob(os.path.join(ROOT, "art/kit/dungeon_bosses/*.png"))):
+        n = os.path.basename(f)[:-4]
+        if not n.startswith("_"): save(fit(Image.open(f).convert("RGBA"), 128), "dboss-" + n)
+    # Trait icons (Art, drawn in-house as SVG: art/tools/trait_icons.py).
     for f in sorted(_g.glob(os.path.join(ROOT, "art/kit/traits/*.png"))):
         n = os.path.basename(f)[:-4]
         if n.startswith("_"): continue

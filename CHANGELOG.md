@@ -2,6 +2,10 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.5.2-alpha (2026-11-28)
+
+- Art, drawn in-house: 19 trait icons replace the letter badges on every card; the nine dungeon bosses have portraits on the keystone screen and its result cards. Both sets are SVG files in art/kit/traits and art/kit/dungeon_bosses, editable in Illustrator.
+
 ## 0.5.1-alpha (2026-11-28)
 
 - Keystones: the hub's second button is "Keystone +N" (it shows "Loot waiting" instead when there's loot). Pick one of three dungeons, see this week's two affixes explained and the party of five, and start the key. The result fills in boss by boss against the 60-round timer; clear and the key goes up, fail and it drops.

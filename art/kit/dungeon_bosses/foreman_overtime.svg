@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256">
+  <defs>
+    <filter id="ink1" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter>
+    <filter id="wc1" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="12" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" result="d"/><feGaussianBlur in="d" stdDeviation="0.9"/></filter>
+    <radialGradient id="bg1" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#8a6a44"/><stop offset="1" stop-color="#3d2c1c"/></radialGradient>
+    <clipPath id="cl1"><rect x="4" y="4" width="192" height="192" rx="10"/></clipPath>
+  </defs>
+  <style>.i{fill:none;stroke:#2b2117;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round} .w{opacity:.88;stroke:none} .f{fill:#2b2117}
+    .t{font:700 13px Georgia,serif;fill:#2b2117;text-anchor:middle}</style>
+  <g clip-path="url(#cl1)">
+    <rect x="0" y="0" width="200" height="200" fill="url(#bg1)" filter="url(#wc1)"/>
+    <g filter="url(#wc1)"><path class="w" style="fill:#c58a3a" d="M30 200c4-34 30-50 70-50s66 16 70 50z" /><path class="w" style="fill:#7fa35a" d="M60 110c0-34 18-52 40-52s40 18 40 52-18 40-40 40-40-6-40-40z" /><path class="w" style="fill:#7fa35a" d="M58 98l-30-16 26 30z" /><path class="w" style="fill:#7fa35a" d="M142 98l30-16-26 30z" /><path class="w" style="fill:#f2c53d" d="M54 74c4-30 88-30 92 0z" /><path class="w" style="fill:#e8e2d4" d="M140 160h26v28h-26z" /></g>
+    <g filter="url(#ink1)"><path class="i" d="M30 200c4-34 30-50 70-50s66 16 70 50"/><path class="i" d="M60 110c0-34 18-52 40-52s40 18 40 52-18 40-40 40-40-6-40-40z"/><path class="i" d="M58 98l-30-16 26 30"/><path class="i" d="M142 98l30-16-26 30"/><path class="i" d="M54 74c4-30 88-30 92 0zM46 76h108M100 44v30"/><circle class="f" cx="84" cy="104" r="4"/><circle class="f" cx="116" cy="104" r="4"/><path class="i" d="M76 96l14 4M124 96l-14 4M86 132c8-4 20-4 28 0"/><path class="i" d="M80 112c2 6 8 6 10 0M110 112c2 6 8 6 10 0"/><path class="i" d="M140 160h26v28h-26zM166 168h6v12h-6M146 154c2-6 8-6 8 0"/></g>
+  </g>
+  <rect x="4" y="4" width="192" height="192" rx="10" fill="none" stroke="#2b2117" stroke-width="5" filter="url(#ink1)"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256">
+  <defs>
+    <filter id="ink6" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="6" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter>
+    <filter id="wc6" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="17" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" result="d"/><feGaussianBlur in="d" stdDeviation="0.9"/></filter>
+    <radialGradient id="bg6" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#4f8a86"/><stop offset="1" stop-color="#1d3534"/></radialGradient>
+    <clipPath id="cl6"><rect x="4" y="4" width="192" height="192" rx="10"/></clipPath>
+  </defs>
+  <style>.i{fill:none;stroke:#2b2117;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round} .w{opacity:.88;stroke:none} .f{fill:#2b2117}
+    .t{font:700 13px Georgia,serif;fill:#2b2117;text-anchor:middle}</style>
+  <g clip-path="url(#cl6)">
+    <rect x="0" y="0" width="200" height="200" fill="url(#bg6)" filter="url(#wc6)"/>
+    <g filter="url(#wc6)"><path class="w" style="fill:#a8603a" d="M30 200c4-34 30-50 70-50s66 16 70 50z" /><circle class="w" style="fill:#e8e2d4" cx="100" cy="176" r="16"/><path class="w" style="fill:#f0c4a0" d="M66 112c0-30 14-46 34-46s34 16 34 46-14 34-34 34-34-6-34-34z" /><path class="w" style="fill:#e8e2d4" d="M70 126c10-10 20-8 30 0 10-8 20-10 30 0-8 8-22 4-30-2-8 6-22 10-30 2z" /><circle class="w" style="fill:#f2c53d" cx="84" cy="100" r="9"/><circle class="w" style="fill:#f2c53d" cx="116" cy="100" r="9"/><path class="w" style="fill:#e8e2d4" d="M60 84c10-26 70-26 80 0-6-14-74-14-80 0z" /></g>
+    <g filter="url(#ink6)"><path class="i" d="M30 200c4-34 30-50 70-50s66 16 70 50"/><circle class="i" cx="100" cy="176" r="16"/><path class="i" d="M100 176l8-8M88 170h4M112 170h4"/><path class="i" d="M66 112c0-30 14-46 34-46s34 16 34 46-14 34-34 34-34-6-34-34z"/><path class="i" d="M70 126c10-10 20-8 30 0 10-8 20-10 30 0"/><circle class="i" cx="84" cy="100" r="9"/><circle class="i" cx="116" cy="100" r="9"/><circle class="f" cx="84" cy="100" r="3"/><circle class="f" cx="116" cy="100" r="3"/><path class="i" d="M56 86c-10-4-12-14-6-18M144 86c10-4 12-14 6-18"/></g>
+  </g>
+  <rect x="4" y="4" width="192" height="192" rx="10" fill="none" stroke="#2b2117" stroke-width="5" filter="url(#ink6)"/>
+</svg>

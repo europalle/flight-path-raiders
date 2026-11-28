@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256">
+  <defs>
+    <filter id="ink9" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter>
+    <filter id="wc9" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="20" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" result="d"/><feGaussianBlur in="d" stdDeviation="0.9"/></filter>
+    <radialGradient id="bg9" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#a8403a"/><stop offset="1" stop-color="#3a1513"/></radialGradient>
+    <clipPath id="cl9"><rect x="4" y="4" width="192" height="192" rx="10"/></clipPath>
+  </defs>
+  <style>.i{fill:none;stroke:#2b2117;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round} .w{opacity:.88;stroke:none} .f{fill:#2b2117}
+    .t{font:700 13px Georgia,serif;fill:#2b2117;text-anchor:middle}</style>
+  <g clip-path="url(#cl9)">
+    <rect x="0" y="0" width="200" height="200" fill="url(#bg9)" filter="url(#wc9)"/>
+    <g filter="url(#wc9)"><path class="w" style="fill:#d8d8d8" d="M30 200c4-34 30-50 70-50s66 16 70 50z" /><path class="w" style="fill:#e8b48e" d="M62 114c0-30 16-46 38-46s38 16 38 46-16 36-38 36-38-6-38-36z" /><path class="w" style="fill:#b8312b" d="M56 92c0-40 88-40 88 0v8H56z" /><path class="w" style="fill:#3a1513" d="M88 134c4-6 20-6 24 0 0 8-24 8-24 0z" /><path class="w" style="fill:#6ab0d8" d="M84 122c-2 8-2 14 0 18" stroke="#6ab0d8" stroke-width="4" fill="none"/></g>
+    <g filter="url(#ink9)"><path class="i" d="M30 200c4-34 30-50 70-50s66 16 70 50"/><path class="i" d="M62 114c0-30 16-46 38-46s38 16 38 46-16 36-38 36-38-6-38-36z"/><path class="i" d="M56 92c0-40 88-40 88 0v8H56zM100 52v40"/><path class="i" d="M80 112l12-4M120 112l-12-4"/><circle class="f" cx="86" cy="116" r="4"/><circle class="f" cx="114" cy="116" r="4"/><path class="i" d="M30 60c10-4 18-2 22 4M148 60c4-6 12-8 22-4"/></g>
+  </g>
+  <rect x="4" y="4" width="192" height="192" rx="10" fill="none" stroke="#2b2117" stroke-width="5" filter="url(#ink9)"/>
+</svg>

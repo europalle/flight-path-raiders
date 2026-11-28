@@ -1215,7 +1215,7 @@ function G.Keystone(st, prep)
     input.mode = "keystone"; input.key = k.level; input.affixes = affixes
     local s = G.Summary(ns.Simulate(input))
     out.rounds = out.rounds + s.rounds
-    out.fights[i] = { boss = ns.Data.BOSSES[boss].name, result = s.result, rounds = s.rounds, survivors = s.survivors, checksum = s.checksum }
+    out.fights[i] = { id = boss, boss = ns.Data.BOSSES[boss].name, result = s.result, rounds = s.rounds, survivors = s.survivors, checksum = s.checksum }
     if s.result ~= "kill" then ok = false; break end
   end
   if ok and out.rounds > G.KEY.maxRounds then ok = false; out.timeout = true end

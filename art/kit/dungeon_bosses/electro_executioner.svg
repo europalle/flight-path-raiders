@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256">
+  <defs>
+    <filter id="ink5" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter>
+    <filter id="wc5" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="16" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" result="d"/><feGaussianBlur in="d" stdDeviation="0.9"/></filter>
+    <radialGradient id="bg5" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#4f8a86"/><stop offset="1" stop-color="#1d3534"/></radialGradient>
+    <clipPath id="cl5"><rect x="4" y="4" width="192" height="192" rx="10"/></clipPath>
+  </defs>
+  <style>.i{fill:none;stroke:#2b2117;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round} .w{opacity:.88;stroke:none} .f{fill:#2b2117}
+    .t{font:700 13px Georgia,serif;fill:#2b2117;text-anchor:middle}</style>
+  <g clip-path="url(#cl5)">
+    <rect x="0" y="0" width="200" height="200" fill="url(#bg5)" filter="url(#wc5)"/>
+    <g filter="url(#wc5)"><path class="w" style="fill:#7a828c" d="M30 200c4-34 30-50 70-50s66 16 70 50z" /><path class="w" style="fill:#9aa3ad" d="M58 70h84v80H58z" /><circle class="w" style="fill:#f2c53d" cx="100" cy="40" r="6"/><path class="w" style="fill:#e04a3a" d="M72 104h22v16H72zM106 104h22v16h-22z" /><path class="w" style="fill:#f2c53d" d="M150 52l-10 18h10l-8 18 18-24h-10l8-12z" /></g>
+    <g filter="url(#ink5)"><path class="i" d="M30 200c4-34 30-50 70-50s66 16 70 50"/><path class="i" d="M58 70h84v80H58zM58 96h84"/><path class="i" d="M100 70V44"/><circle class="i" cx="100" cy="40" r="6"/><path class="i" d="M72 104h22v16H72zM106 104h22v16h-22zM74 136h52M84 130v12M100 130v12M116 130v12"/><path class="i" d="M150 52l-10 18h10l-8 18 18-24h-10l8-12z"/><text x="100" y="90" class="t">9001</text></g>
+  </g>
+  <rect x="4" y="4" width="192" height="192" rx="10" fill="none" stroke="#2b2117" stroke-width="5" filter="url(#ink5)"/>
+</svg>

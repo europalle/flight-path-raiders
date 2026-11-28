@@ -271,9 +271,10 @@ function P.Keystone(st, args)
     UI.button(494 + (i - 1) * 146, 138, 140, 36, d.name, function() B().Go("Keystone", { dungeon = i }) end,
       { size = 12, kind = KEYSEL.dungeon == i and "selected" or "normal" })
   end
-  local names = {}
-  for i, b in ipairs(g.DUNGEONS[KEYSEL.dungeon].bosses) do names[i] = ns.Data.BOSSES[b].name end
-  UI.text(494, 184, table.concat(names, " · "), { size = 11.5, col = "muted", w = 420 })
+  for i, bid in ipairs(g.DUNGEONS[KEYSEL.dungeon].bosses) do
+    UI.tex(494 + (i - 1) * 146, 180, 26, 26, "dboss-" .. bid)
+    UI.text(524 + (i - 1) * 146, 186, ns.Data.BOSSES[bid].name, { size = 11, col = "muted", w = 112 })
+  end
   UI.text(494, 212, "Party", { head = true, size = 16 })
   for i, id in ipairs(prep.ids) do
     local c = g.byId(st, id)
@@ -317,7 +318,8 @@ function P.KeystoneResult(st, args)
     local fgt = o.fights[i]
     local a = math.max(0, math.min(1, (age - 0.5 * i) / 0.4))
     if fgt and a > 0 then
-      UI.text(x + 14, 244, fgt.boss, { head = true, size = 16, alpha = a, w = 270 })
+      if fgt.id then UI.tex(x + 196, 244, 88, 88, "dboss-" .. fgt.id, { alpha = a, dim = fgt.result == "kill" and false }) end
+      UI.text(x + 14, 244, fgt.boss, { head = true, size = 16, alpha = a, w = 180 })
       local won = fgt.result == "kill"
       UI.text(x + 14, 276, won and "Down" or (fgt.result == "enrage" and "Enraged" or "Wiped"), { size = 20, col = won and "good" or "bad", alpha = a })
       UI.text(x + 14, 310, fgt.rounds .. " rounds · " .. fgt.survivors .. " standing", { size = 12.5, alpha = a })
