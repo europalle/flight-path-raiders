@@ -185,24 +185,62 @@ local CALLOUT = {
 -- A boss drawn as puppet parts (Ragnaroast, issue #9). Positions only, no rotation, so it works on every client:
 -- he breathes, his head bobs, the raised fist pumps and winds up before a throw, and while submerged
 -- (frame w = away) he sinks into his pot, which is drawn last so it hides him.
-function P.DrawRig(rig, id, ox, oy, sc, f, nextEv, p, still, alpha)
-  local t = (GetTime and GetTime() or 0)
-  local throwing = false
-  for _, e in ipairs(nextEv) do if e.c == 23 and p > 0.4 then throwing = true end end
-  local sink = (f.w == true) and 520 or 0
-  local function off(part)
-    if still then return 0, (part == "pot") and 0 or sink end
-    if part == "head" then return 0, math.sin(t * 2.2) * 12 + sink end
-    if part == "body" then return 0, math.sin(t * 2.2 + 0.6) * 6 + sink end
-    if part == "arm-raised" then return 0, (throwing and (-40 - math.abs(math.sin(t * 14)) * 30) or math.sin(t * 3) * 18) + sink end
-    if part == "arm-low" then return math.sin(t * 1.7) * 8, math.sin(t * 2.2 + 1.2) * 10 + sink end
+-- How each rig's parts move (offsets in the picture's own pixels). Ragnaroast: puppet parts, sinks into his pot.
+-- Magmadad: the painted picture cut into parts (art/tools/cutout_rigs.py); the moves stay small so the filled
+-- paint behind a part only ever shows as a thin strip.
+P.RIGMOTION = {
+  ragnaroast = function(part, t, c)
+    if part == "head" then return 0, math.sin(t * 2.2) * 12 end
+    if part == "body" then return 0, math.sin(t * 2.2 + 0.6) * 6 end
+    if part == "arm-raised" then return 0, c.throwing and (-40 - math.abs(math.sin(t * 14)) * 30) or math.sin(t * 3) * 18 end
+    if part == "arm-low" then return math.sin(t * 1.7) * 8, math.sin(t * 2.2 + 1.2) * 10 end
     return 0, 0
-  end
-  local clip = sink > 0 and 1150 or 1400  -- nothing shows below the pot (below its rim while he is down in it)
+  end,
+  baron = function(part, t, c)  -- disco: the head grooves, the point jabs to the beat, the other hand wiggles
+    if part == "head" then return math.sin(t * 3) * 8, math.abs(math.sin(t * 3)) * -6 end
+    if part == "point" then return math.sin(t * 6) * 3, -math.abs(math.sin(t * 3)) * 14 end
+    if part == "hand" then return math.sin(t * 5) * 6, math.sin(t * 7) * 5 end
+    return 0, 0
+  end,
+  lucifrown = function(part, t, c)  -- the cloud drifts; the head frowns harder when he curses
+    if part == "cloud" then return math.sin(t * 0.8) * 14, math.sin(t * 1.3) * 5 + (c.big and -10 or 0) end
+    if part == "head" then return (c.big and math.sin(t * 30) * 4 or 0), math.sin(t * 1.6) * 5 end
+    return 0, 0
+  end,
+  majordomo = function(part, t, c)  -- exhausted: the head droops, the clipboard flutters, the mug gets a slow sip
+    if part == "head" then return math.sin(t * 1.1) * 5, math.sin(t * 1.1 + 0.5) * 8 end
+    if part == "clipboard" then return math.sin(t * 2.5) * 4, math.sin(t * 1.9) * 6 end
+    if part == "mug" then local ph = t % 7 local lift = ph < 1.6 and math.sin(ph / 1.6 * math.pi) * 12 or 0 return 0, -lift end
+    return 0, 0
+  end,
+  magmadad = function(part, t, c)
+    if part == "head" then return 0, math.sin(t * 2.2) * 9 - 3 end
+    if part == "mug" then  -- a sip every few seconds
+      local ph = t % 6
+      local lift = ph < 1.4 and math.sin(ph / 1.4 * math.pi) * 14 or 0
+      return lift * 0.3, -lift + math.sin(t * 2.2 + 0.4) * 3
+    end
+    if part == "spatula" then
+      if c.big then return -10 * math.sin(c.p * math.pi * 3), -8 * math.abs(math.sin(c.p * math.pi * 3)) end
+      return 0, math.sin(t * 1.6) * 4
+    end
+    return 0, 0
+  end,
+}
+function P.DrawRig(rig, id, ox, oy, sc, f, nextEv, p, still, alpha, evs)
+  local t = (GetTime and GetTime() or 0)
+  local c = { p = p }
+  for _, e in ipairs(nextEv) do if e.c == 23 and p > 0.4 then c.throwing = true end end
+  for _, e in ipairs(evs or {}) do if e.c == 65 or e.c == 60 or e.c == 66 or e.c == 68 then c.big = true end end
+  local sink = (id == "ragnaroast" and f.w == true) and 520 or 0
+  local move = P.RIGMOTION[id] or function() return 0, 0 end
+  local clip = sink > 0 and 1150 or 1400  -- Ragnaroast: nothing shows below the pot (below its rim while he is down in it)
   for _, part in ipairs(rig) do
-    local dx, dy = off(part.part)
+    local dx, dy = 0, 0
+    if not still then dx, dy = move(part.part, t, c) end
+    if part.part ~= "pot" then dy = dy + sink end
     local top = part.y + dy
-    local v = (part.part == "pot") and 1 or math.max(0, math.min(1, (clip - top) / part.h))
+    local v = (id ~= "ragnaroast" or part.part == "pot") and 1 or math.max(0, math.min(1, (clip - top) / part.h))
     if v > 0 then
       UI.tex(ox + (part.x + dx) * sc, oy + top * sc, part.w * sc, part.h * v * sc, "rig-" .. id .. "-" .. part.part, { alpha = alpha, v = v })
     end
@@ -287,7 +325,26 @@ function P.Playback(st, args)
     -- The boss flashes when hit hard this round.
     local hit = (prev.b or run.bossMax) - (f.b or run.bossMax)
     local flash = (hit > run.bossMax / 25 and p < 0.25) and 0.75 or 1
-    if rig then P.DrawRig(rig, b.id, 346 + shake, 104, 0.18, f, nextEv or {}, p, still, flash)
+    local size = ns.MEDIA.rigSize and ns.MEDIA.rigSize[b.id]
+    if rig and size then
+      -- A cut-out painted boss: fits the same 270 box as the flat art, and lunges, glows and sinks like it.
+      local sc = 270 / math.max(size.w, size.h)
+      local x, y, a = 360 + shake + (270 - size.w * sc) / 2, 110, flash
+      if not still then
+        for _, e in ipairs(evs) do if BIG[e.c] and p < 0.35 then x = x - math.floor(math.sin(p / 0.35 * math.pi) * 22) end end
+        if run.result == "kill" and r >= run.rounds then y = y + p * 50; a = a * (1 - p * 0.6) end
+      end
+      for _, e in ipairs(nextEv or {}) do
+        if BIG[e.c] and p > 0.5 then UI.tex(352 + shake, 102, 286, 286, "bossart-" .. b.id, { alpha = still and 0.4 or (0.35 + 0.3 * math.abs(math.sin(p * 10))), tint = { 1, 0.25, 0.1 } }) end
+      end
+      if f.w and b.id ~= "onyxiety" then sc = sc * 0.7; x = x + 60; y = y + 80; a = a * 0.7 end  -- not in the fight yet: at the back
+      P.DrawRig(rig, b.id, x, y, sc, f, nextEv or {}, p, still, a, evs)
+      if b.id == "lucifrown" then
+        local hot = false
+        for _, e in ipairs(evs) do if e.c == 66 or e.c == 68 then hot = true end end
+        UI.tex(x + size.w * sc - 30, y + 30, 70, 240, "prop-staff", { alpha = a, tint = hot and { 1, 0.6, 1 } or nil })
+      end
+    elseif rig then P.DrawRig(rig, b.id, 346 + shake, 104, 0.18, f, nextEv or {}, p, still, flash, evs)
     else P.DrawBoss(b, run, r, f, evs, nextEv or {}, p, still, flash, shake) end
     P.DrawAdds(b, f, evs, p, still)
     if not still and hit > 0 then

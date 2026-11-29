@@ -2,6 +2,10 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.5-alpha (2026-11-29), painted bosses that move
+
+- Magmadad, Baron Get-Down, Lucifrown and Majordomo Exhaustus are now cut into parts from their painted pictures and move on the stage like Ragnaroast: Magmadad sips his coffee and waves his spatula when the pups get back up, Baron grooves and points to the beat, Lucifrown's storm cloud drifts and his head shakes when he curses, Majordomo droops, flutters his clipboard and sips from his Best Boss mug.
+
 ## 0.9.4-alpha (2026-11-29), beta polish 2
 
 - The bosses come alive in playback: they breathe, lunge on their big hits and glow red before one lands. Magmadad's pups bound in, Majordomo's interns charge the raid while he waits at the back, Baron's bomb hangs over whoever is marked and then goes off, Lucifrown's staff flares when he curses or frowns, and Onyxiety lifts into the air with her shadow under her, whelps at her feet.
