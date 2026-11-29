@@ -207,6 +207,13 @@ P.RIGMOTION = {
     if part == "head" then return (c.big and math.sin(t * 30) * 4 or 0), math.sin(t * 1.6) * 5 end
     return 0, 0
   end,
+  onyxiety = function(part, t, c)  -- nervous: the head twitches, the stress ball gets squeezed, the wing flaps
+    if part == "wing" then return math.sin(t * (c.away and 9 or 2)) * 4, math.sin(t * (c.away and 9 or 2)) * (c.away and 22 or 10) end
+    if part == "head" then return math.sin(t * 1.4) * 6 + (math.sin(t * 17) > 0.97 and 5 or 0), math.sin(t * 2.1) * 8 end
+    if part == "ball" then local sq = math.max(0, math.sin(t * 3.2)) return sq * 3, sq * 8 end
+    if part == "claw" then return math.sin(t * 5) * 3, math.sin(t * 4) * 4 end
+    return 0, 0
+  end,
   majordomo = function(part, t, c)  -- exhausted: the head droops, the clipboard flutters, the mug gets a slow sip
     if part == "head" then return math.sin(t * 1.1) * 5, math.sin(t * 1.1 + 0.5) * 8 end
     if part == "clipboard" then return math.sin(t * 2.5) * 4, math.sin(t * 1.9) * 6 end
@@ -229,7 +236,7 @@ P.RIGMOTION = {
 }
 function P.DrawRig(rig, id, ox, oy, sc, f, nextEv, p, still, alpha, evs)
   local t = (GetTime and GetTime() or 0)
-  local c = { p = p }
+  local c = { p = p, away = f.w }
   for _, e in ipairs(nextEv) do if e.c == 23 and p > 0.4 then c.throwing = true end end
   for _, e in ipairs(evs or {}) do if e.c == 65 or e.c == 60 or e.c == 66 or e.c == 68 then c.big = true end end
   local sink = (id == "ragnaroast" and f.w == true) and 520 or 0
@@ -338,6 +345,10 @@ function P.Playback(st, args)
         if BIG[e.c] and p > 0.5 then UI.tex(352 + shake, 102, 286, 286, "bossart-" .. b.id, { alpha = still and 0.4 or (0.35 + 0.3 * math.abs(math.sin(p * 10))), tint = { 1, 0.25, 0.1 } }) end
       end
       if f.w and b.id ~= "onyxiety" then sc = sc * 0.7; x = x + 60; y = y + 80; a = a * 0.7 end  -- not in the fight yet: at the back
+      if f.w and b.id == "onyxiety" and not still then  -- in the air, her shadow on the floor
+        sc = sc * 0.72; x = x + 40; y = y - 50 + math.sin((GetTime and GetTime() or 0) * 1.5) * 8
+        UI.rect(x + size.w * sc * 0.2, 372, size.w * sc * 0.6, 8, "scrim", 0.35)
+      end
       P.DrawRig(rig, b.id, x, y, sc, f, nextEv or {}, p, still, a, evs)
       if b.id == "lucifrown" then
         local hot = false

@@ -157,7 +157,8 @@ def export(out_dir):
     rigs = {}
     if rig: rigs["ragnaroast"] = rig
     CUT_ORDER = {"magmadad": ("body", "head", "mug", "spatula"), "baron": ("body", "head", "point", "hand"),
-                 "lucifrown": ("body", "cloud", "head"), "majordomo": ("body", "head", "clipboard", "mug")}
+                 "lucifrown": ("body", "cloud", "head"), "majordomo": ("body", "head", "clipboard", "mug"),
+                 "onyxiety": ("wing", "body", "head", "ball", "claw")}
     for bid, order in CUT_ORDER.items():
         found = [os.path.join(ROOT, "art/kit/bosses", f) for f in sorted(os.listdir(os.path.join(ROOT, "art/kit/bosses"))) if f.endswith(f"b-{bid}-{order[0]}.png")]
         if not found: continue

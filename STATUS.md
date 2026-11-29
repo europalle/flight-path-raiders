@@ -97,4 +97,4 @@ The Phase 4 gate passed; the team asked for a polish round before calling it bet
 | In-client check: install checklist and `/fpr apicheck` | Waiting on the Director: [beta install checklist](https://claude.ai/artifact/BKYasTc746n6uLhYt2jqbo) |
 | Beta gate: a real in-game week and the survey (questions 1-3 at 4 or 5) | Waiting on the Director |
 
-Known art debt: Onyxiety is drawn in-house in a flatter style than the painted bosses; Ragnaroast is the only boss with separate moving parts.
+Art: every raid boss is painted and moves in parts (Ragnaroast from puppet art, the other five cut from their paintings by `art/tools/cutout_rigs.py`).

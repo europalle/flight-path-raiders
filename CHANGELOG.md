@@ -2,6 +2,10 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.6-alpha (2026-11-29)
+
+- Broodmother Onyxiety is painted now (the Director's new art), cut into parts like the others: her head twitches, she squeezes her stress ball, fidgets with the other claw, and flaps her wing (hard, when she's in the air). Her whelps are tiny copies of her.
+
 ## 0.9.5-alpha (2026-11-29), painted bosses that move
 
 - Magmadad, Baron Get-Down, Lucifrown and Majordomo Exhaustus are now cut into parts from their painted pictures and move on the stage like Ragnaroast: Magmadad sips his coffee and waves his spatula when the pups get back up, Baron grooves and points to the beat, Lucifrown's storm cloud drifts and his head shakes when he curses, Majordomo droops, flutters his clipboard and sips from his Best Boss mug.
