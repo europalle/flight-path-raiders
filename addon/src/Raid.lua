@@ -152,11 +152,11 @@ function P.Prep(st, args)
     end
   end
   if st.hall and (st.hall.dummy or 0) > 0 then
-    UI.button(30, 508, 150, 24, "Training dummy", function()
+    UI.button(842, 178, 86, 22, "Dummy", function()
       local r = g.Dummy(st, prep)
       if r.error then B().Toast(r.error) else B().Toast("The dummy says: " .. (r.result == "kill" and ("a kill in " .. r.rounds .. " rounds, " .. r.survivors .. " standing.") or (r.result .. ", boss at " .. r.bossPct .. "%."))) end
       B().Render()
-    end, { size = 11, disabled = st.dummyDay == (st.days or 0), tip = "Run this pull with no consequences. Once a day." })
+    end, { size = 11, disabled = st.dummyDay == (st.days or 0), tip = "Training Dummy: run this pull with no consequences. Once a day." })
   end
   UI.button(840, 462, 96, 52, "Pull", function() P.DoPull(st, prep) end, { kind = "primary", size = 22, disabled = problems[1] ~= nil, tip = problems[1] })
 end
@@ -404,6 +404,7 @@ function P.Results(st, args)
   local money = {}
   if out.spent > 0 then money[#money + 1] = "Prep -" .. out.spent end
   if out.gold > 0 then money[#money + 1] = (out.lockout and "Lockout loot" or out.reclear and "Re-clear" or "Kill") .. " +" .. out.gold end
+  if out.practice then money[#money + 1] = "Practice kill: no gold, DKP or loot until the server's reset" end
   if out.repair > 0 then money[#money + 1] = "Repairs -" .. out.repair end
   if out.repairWaived then money[#money + 1] = "Repairs waived: first wipe this week (" .. out.repairWaived .. " gold)" end
   if out.buffsLost then money[#money + 1] = "World buffs lost" end

@@ -2,7 +2,8 @@
 --
 -- A run record is a week's ranked run (one mode, one raid) or a season's best keystone, as one string:
 --   FPRR1|<engine>|<week>|<mode>|<raid>|<guild>|<tag>|<score>|<drama>|<time>~<fight>~<fight>...
---   FPRK1|<engine>|<week>|<season>|<dungeon>|<level>|<guild>|<tag>|<rounds>|<time>~<fight>~<fight>~<fight>
+--   FPRK1|<engine>|<week>|<season>|<dungeon>|<level>|<guild>|<tag>|<rounds>|<time>|<n>~<fight>~<fight>~<fight>
+--   (n: how many keys the guild had started that week; the fights' seeds come from the week, dungeon, level and n)
 -- Each fight is a replay record (engine/replay.lua). Numbers are base 36; guild and tag escape %|/,.~ as %XX.
 --
 -- Verify rebuilds every fight and accepts the record only if all of it holds:
@@ -77,7 +78,7 @@ function Ld.KeyRecord(st, who, now)
   local br = st.keystone and st.keystone.bestRun
   if not br or br.season ~= G.SeasonOf(G.WeekOf(st)) then return nil end
   return table.concat({ "FPRK1", b36(ns.ENGINE_VERSION), b36(br.week), b36(br.season), br.dungeon, b36(br.level), esc(clean(who.guild, 24)), esc(clean(who.tag, 24)),
-    b36(br.rounds), b36(now or 0) }, "|") .. "~" .. table.concat(br.recs, "~")
+    b36(br.rounds), b36(now or 0), b36(br.n or 0) }, "|") .. "~" .. table.concat(br.recs, "~")
 end
 
 -- ---------------------------------------------------------------- checking records
@@ -142,12 +143,12 @@ end
 
 local function verifyKey(h, fights)
   local G = ns.Game
-  if #h ~= 10 then return nil, "the header has " .. #h .. " parts, not 10" end
-  local e = { kind = "key", week = n36(h[3]), season = n36(h[4]), dungeon = h[5], level = n36(h[6]), guild = unesc(h[7]), tag = unesc(h[8]),
+  if #h ~= 11 then return nil, "the header has " .. #h .. " parts, not 11" end
+  local e = { kind = "key", n = n36(h[11]), week = n36(h[3]), season = n36(h[4]), dungeon = h[5], level = n36(h[6]), guild = unesc(h[7]), tag = unesc(h[8]),
     rounds = n36(h[9]), t = n36(h[10]) }
   if G.SeasonOf(e.week) ~= e.season then return nil, "week and season don't agree" end
-  local D
-  for _, d in ipairs(G.DUNGEONS) do if d.id == e.dungeon then D = d end end
+  local D, di
+  for i, d in ipairs(G.DUNGEONS) do if d.id == e.dungeon then D, di = d, i end end
   if not D then return nil, "unknown dungeon" end
   if #fights ~= #D.bosses then return nil, "a keystone has " .. #D.bosses .. " fights" end
   local affixes = G.AffixesFor(e.week)
@@ -158,6 +159,7 @@ local function verifyKey(h, fights)
     local inp = f.input
     if inp.mode ~= "keystone" or inp.boss ~= D.bosses[i] then return nil, "fight " .. i .. " is not " .. D.name .. "'s boss " .. i end
     if inp.key ~= e.level then return nil, "fight " .. i .. " is not a +" .. e.level end
+    if e.n < 0 or e.n > 500 or inp.seed ~= G.KeySeed(e.week, di, e.level, i, e.n) then return nil, "fight " .. i .. " was not fought on that week's seed" end
     local a = inp.affixes or {}
     if #a ~= #affixes or a[1] ~= affixes[1] or a[2] ~= affixes[2] then return nil, "fight " .. i .. " doesn't have that week's affixes" end
     if #inp.raid ~= 5 then return nil, "a keystone party is 5" end
@@ -210,31 +212,64 @@ local function better(a, b)
   return a.id < b.id
 end
 -- Adds a record that has passed Verify (entry e). Returns "new", "better", "kept" or "known".
+local function fightsOf(raw) return string.match(raw, "^[^~]*~(.*)$") or "" end
+-- Raid runs: a later post of the same run repeats the earlier fights and adds more. Two posts for one player
+-- and week that are not one run (someone posting under another's name) make the slot disputed: neither shows,
+-- on every client, whichever arrived first.
 function Ld.Put(board, raw, e)
   if board.recs[e.id] then return "known" end
-  board.recs[e.id] = { raw = raw, e = e }
+  board.drop = board.drop or {}
+  board.disputed = board.disputed or {}
   local s = slot(e)
+  if board.disputed[s] then board.drop[e.id] = true; return "disputed" end
+  board.recs[e.id] = { raw = raw, e = e }
   for id, r in pairs(board.recs) do
     if id ~= e.id and slot(r.e) == s then
-      board.drop = board.drop or {}
+      if e.kind == "raid" then
+        local a, b = fightsOf(raw), fightsOf(r.raw)
+        local long, short = a, b
+        if #b > #a then long, short = b, a end
+        if long ~= short and string.sub(long, 1, #short + 1) ~= short .. "~" then
+          board.recs[id] = nil; board.recs[e.id] = nil; board.drop[id] = true; board.drop[e.id] = true
+          board.disputed[s] = true
+          return "disputed"
+        end
+      end
       if better(e, r.e) then board.recs[id] = nil; board.drop[id] = true; return "better" end
       board.recs[e.id] = nil; board.drop[e.id] = true; return "kept"
     end
   end
   return "new"
 end
--- Checks and adds. Returns status, entry or why.
-function Ld.Add(board, raw)
+function Ld.Disputed(board, week, mode, raid)
+  local out = {}
+  for s in pairs(board.disputed or {}) do
+    local w, m, r, tag = string.match(s, "^r:(%d+):(%a+):(%a+):(.*)$")
+    if tonumber(w) == week and m == mode and r == raid then out[#out + 1] = tag end
+  end
+  table.sort(out)
+  return out
+end
+-- Checks and adds. Returns status, entry or why. sender: who posted it to the guild themselves (their own
+-- run must carry their name); nil for a record passed along on request.
+function Ld.Add(board, raw, sender)
   local id = Ld.Hash(raw)
   if board.recs[id] or (board.drop and board.drop[id]) then return "known" end
   if board.bad[id] then return "rejected", board.bad[id] end
   local e, why = Ld.Verify(raw)
   board.checked = board.checked + 1
   if not e then board.bad[id] = why; board.rejected = board.rejected + 1; return "rejected", why end
+  if sender and e.tag ~= sender then
+    why = sender .. " posted a run under " .. e.tag .. "'s name"
+    board.bad[id] = why; board.rejected = board.rejected + 1; return "rejected", why
+  end
   return Ld.Put(board, raw, e), e
 end
 -- Drops records older than KEEP_WEEKS (and keystone seasons older than the last two).
 function Ld.Prune(board, week)
+  local function trim(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end if n > 2000 then for k in pairs(t) do t[k] = nil end end end
+  trim(board.drop); trim(board.bad)
+  for s in pairs(board.disputed or {}) do local w = tonumber(string.match(s, "^r:(%d+):")) if w and w < week - Ld.KEEP_WEEKS then board.disputed[s] = nil end end
   for id, r in pairs(board.recs) do
     local e = r.e
     if (e.kind == "raid" and e.week < week - Ld.KEEP_WEEKS) or (e.kind == "key" and e.season < ns.Game.SeasonOf(week) - 1) then board.recs[id] = nil end

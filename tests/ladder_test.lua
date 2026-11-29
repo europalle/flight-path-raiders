@@ -102,6 +102,18 @@ if kraw then
   local kp = {} for p in string.gmatch(kh .. "|", "([^|]*)|") do kp[#kp + 1] = p end
   kp[6] = b36(tonumber(kp[6], 36) + 3)
   check("rejects a keystone claiming a higher key", Ld.Verify(table.concat(kp, "|") .. "~" .. krest) == nil)
+  -- A keystone fight re-rolled on another seed (honest in itself, matching its own checksum) for a faster time.
+  local kfirst = string.match(krest, "^([^~]*)")
+  local kin = R.Decode(kfirst).input
+  kin.seed = kin.seed + 1
+  local kc = {} for k2, v in pairs(kin) do kc[k2] = v end
+  local kr = ns.Simulate(kc)
+  local krest2 = R.Encode(kin, kr) .. string.sub(krest, #kfirst + 1)
+  local kp2 = {} for p in string.gmatch(kh .. "|", "([^|]*)|") do kp2[#kp2 + 1] = p end
+  kp2[9] = b36(tonumber(kp2[9], 36) - R.Decode(kfirst).result.rounds + kr.rounds)
+  local _, kwhy = Ld.Verify(table.concat(kp2, "|") .. "~" .. krest2)
+  check("rejects a keystone fight re-rolled on another seed", Ld.Verify(table.concat(kp2, "|") .. "~" .. krest2) == nil)
+  out[#out + 1] = "     " .. tostring(kwhy)
 end
 
 -- 3. Boards: the same records in any order give the same boards; repeats and a partial run change nothing.
@@ -128,6 +140,24 @@ local before = boardText(a)
 check("a partial run verifies on its own", Ld.Verify(partial) ~= nil)
 Ld.Add(a, partial)
 check("but doesn't replace the full run", boardText(a) == before)
+-- Someone posts a valid run of their own guild under Raider1's name: their own post is refused by name, and a
+-- copy passed along makes Raider1's slot disputed (neither shows) instead of replacing the real run.
+local other = guild(9001, 66, WEEK)
+heroicWeek(other, false)
+local fake = Ld.RunRecord(other, "heroic", "molten", { guild = "Guild 1", tag = "Raider1" }, 5)
+local st1 = Ld.Add(Ld.NewBoard(), fake, "Mallory")
+check("a run posted by Mallory under Raider1's name is refused", st1 == "rejected")
+local c1, c2 = Ld.NewBoard(), Ld.NewBoard()
+for i = 1, #recs do Ld.Add(c1, recs[i]) end
+Ld.Add(c1, fake)
+Ld.Add(c2, fake); for i = #recs, 1, -1 do Ld.Add(c2, recs[i]) end
+local function has(b, tag) for _, e in ipairs(Ld.Raid(b, WEEK, "heroic", "molten")) do if e.tag == tag then return true end end return false end
+check("a run passed along under someone else's name disputes the slot, whatever the order", not has(c1, "Raider1") and not has(c2, "Raider1")
+  and Ld.Disputed(c1, WEEK, "heroic", "molten")[1] == "Raider1" and Ld.Digest(c1) == Ld.Digest(c2))
+-- Chunks: malformed parts are dropped, never an error.
+local asm = R.Assembler()
+local okA = pcall(function() asm("FPRc:abc:5:2:x"); asm("FPRc:abc:6:2:y"); asm("FPRc:abc:0:0:z"); asm("FPRc:zz:1:zzzz:q"); asm("FPRc:abc:1:2:") end)
+check("malformed chunks are dropped quietly", okA)
 out[#out + 1] = "board: " .. boardText(a)
 out[#out + 1] = "digest: " .. Ld.Digest(a)
 out[#out + 1] = fails == 0 and "ladder: all passed" or ("ladder: " .. fails .. " FAILED")

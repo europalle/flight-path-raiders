@@ -155,4 +155,7 @@ UnitName = function(u) return WOW_PLAYER end
 IsInGuild = function() return WOW_GUILD ~= nil end
 GetGuildInfo = function() return WOW_GUILD end
 Ambiguate = function(name) return (string.match(name, "^([^%-]+)")) end
-C_DateAndTime = { GetSecondsUntilWeeklyReset = function() local now = time() return 604800 - ((now - 140400) % 604800) end }
+-- The weekly reset: Wednesdays 07:00 UTC here, on purpose not the addon's own fallback (Tuesdays 15:00), so
+-- the tests use the API path the way the client does.
+C_DateAndTime = { GetSecondsUntilWeeklyReset = function() local now = time() return 604800 - ((now - 543600) % 604800) end }
+GetServerTime = function() return time() end

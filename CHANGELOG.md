@@ -2,6 +2,14 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.2-alpha (2026-11-29)
+
+- "End the week" is now "Practice reset" (Settings, Guild data): the Normal lockouts reset, but kills pay nothing and Heroic and Mythic wait until the server's weekly reset. /fpr endweek does the same.
+- Leaderboards are harder to cheat: keystone fights are tied to the week, a run posted to the guild must be your own, and a run posted under someone else's name marks that name "disputed" instead of replacing their run.
+- Timers (expeditions, daily quests, the weekly reset) follow the server's clock, not your PC's.
+- The Training Dummy button moved to the top of the bench, so it no longer sits on the frame.
+- Small text fixes on the Send them out and DKP store windows.
+
 ## 0.9.1-alpha (2026-11-28)
 
 - Words and sounds for the new activities: every dungeon boss has a line when it goes down (or the party does) on the keystone result; the expedition report opens with a line about the trip; each hall building says something when it goes up; daily quests show who asked (hover). New sounds for building, the party coming home, the weekly chest, achievements and keystone results.

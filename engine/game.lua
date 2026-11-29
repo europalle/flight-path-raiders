@@ -313,11 +313,18 @@ function G.RankedSeed(w, bossIndex, mode, n)
   return (mix(h + 1) % 2147483646) + 1
 end
 G.SEASON_WEEKS = 10
--- Server weeks (the addon's st.calWeek) count from 1970; season 1 starts with the week of 1 December 2026.
-G.SEASON_EPOCH = 2969
+-- Server weeks (the addon's st.calWeek) count from 1970, numbered by the week's closing reset; season 1 is
+-- the week that starts at the 1 December 2026 reset (it closes on 8 December: week 2970).
+G.SEASON_EPOCH = 2970
 function G.SeasonOf(w)
   if w >= G.SEASON_EPOCH then w = w - G.SEASON_EPOCH + 1 end
   return math.max(1, floor((w - 1) / G.SEASON_WEEKS) + 1)
+end
+-- A keystone fight's seed: the week, the dungeon, the key level, the boss and how many keys the guild has
+-- started this week. A ladder record can be checked against it, so a fight can't be re-rolled for a better time.
+function G.KeySeed(w, dungeonIndex, level, bossIndex, n)
+  local h = (G.WeekSeed(w) + dungeonIndex * 104729.0 + level * 7919.0 + bossIndex * 977.0 + n * 15485863.0) % 2147483647
+  return (mix(h + 3) % 2147483646) + 1
 end
 function G.raidOf(boss) return (boss == "onyxiety") and "onyx" or "molten" end
 G.RAIDS = { molten = "The Molten Bore", onyx = "Onyxiety's Lair" }
@@ -695,6 +702,9 @@ function G.Problems(st, prep)
   G.CleanPrep(st, prep)
   local out = {}
   local p = st.progress[prep.boss]
+  if ranked(prep.mode) and G.inPractice(st) then
+    out[#out + 1] = "Practice week: Heroic and Mythic wait for the server's weekly reset."
+  end
   if not G.unlocked(st, prep.boss, prep.mode) then
     local why = "Locked: kill the boss before it first."
     if prep.boss == "onyxiety" and not G.attuned(st, "onyxiety") then why = "Locked: finish the Onyxiety's Lair attunement first (Journal)."
@@ -1021,7 +1031,9 @@ function G.Pull(st, prep)
   local out = { boss = prep.boss, mode = prep.mode, result = s.result, run = s, input = input, seed = seed, spent = cost.gold,
     gold = 0, dkp = 0, loot = {}, benched = {}, repair = 0, quit = {}, morale = {}, trash = trash, event = event }
   p.pulls = p.pulls + 1
-  if killed then
+  if killed and G.inPractice(st) then
+    p.normalKills = p.normalKills + 1; out.practice = true
+  elseif killed then
     if prep.mode == "normal" then
       if not p.normalWeek then
         p.normalWeek = true; out.gold = out.gold + E.normalFirst.gold; out.dkp = out.dkp + E.normalFirst.dkp
@@ -1561,9 +1573,12 @@ function G.Keystone(st, prep)
   local affixes = G.WeekAffixes(st)
   local out = { dungeon = D.name, level = k.level, affixes = affixes, fights = {}, rounds = 0 }
   local ok = true
+  if k.runsWeek ~= G.WeekOf(st) then k.runsWeek = G.WeekOf(st); k.runs = 0 end
+  local n = k.runs or 0
+  k.runs = n + 1
   for i, boss in ipairs(D.bosses) do
     local p = copy(prep); p.boss = boss
-    local input = buildInput(st, p, rint(st, 2147483000))
+    local input = buildInput(st, p, G.KeySeed(G.WeekOf(st), prep.dungeon, k.level, i, n))
     input.mode = "keystone"; input.key = k.level; input.affixes = affixes
     local s = G.Summary(ns.Simulate(input))
     out.rounds = out.rounds + s.rounds
@@ -1594,7 +1609,7 @@ function G.Keystone(st, prep)
     if not br or br.season ~= season or k.level > br.level or (k.level == br.level and out.rounds < br.rounds) then
       local recs = {}
       for i2, f in ipairs(out.fights) do recs[i2] = f.rec end
-      k.bestRun = { season = season, week = G.WeekOf(st), level = k.level, rounds = out.rounds, dungeon = D.id, recs = recs }
+      k.bestRun = { season = season, week = G.WeekOf(st), level = k.level, rounds = out.rounds, dungeon = D.id, recs = recs, n = n }
       out.ladder = true
     end
     k.best = math.max(k.best, k.level); k.weekBest = math.max(k.weekBest or 0, k.level); k.level = k.level + 1
@@ -1727,7 +1742,22 @@ function G.OpenChest(st, i)
   return { item = it }
 end
 
+-- Practice (Settings, Guild data): the raid lockouts reset now, but the week doesn't. Until the server's weekly
+-- reset, kills pay no gold, DKP or loot, and Heroic and Mythic wait (ranked runs count by the server's week).
+-- Nothing else resets: quests, the weekly chest, keystone DKP and morale keep the real week.
+function G.PracticeReset(st)
+  for _, b in ipairs(G.RAID_BOSSES) do
+    local p = st.progress[b.id]
+    if p then p.normalWeek = false end
+  end
+  for _, c in ipairs(st.roster) do c.pulls = {} end
+  st.freeWipe = {}
+  st.practice = G.WeekOf(st)
+  return "Practice: Normal lockouts reset. Kills pay nothing until the server's weekly reset, and Heroic and Mythic wait for it."
+end
+function G.inPractice(st) return st.practice ~= nil and st.practice == G.WeekOf(st) end
 function G.EndWeek(st)
+  st.practice = nil
   fillChest(st)
   if st.score.kills > 0 or st.score.wipes > 0 then st.bestScore = math.max(st.bestScore, G.heroicScore(st)) end
   st.week = st.week + 1
@@ -1919,7 +1949,8 @@ function G.Dummy(st, prep)
   local bad = G.Problems(st, prep)
   if #bad > 0 then return { error = bad[1] } end
   st.dummyDay = st.days or 0
-  local input = buildInput(st, prep, seedFor(st, prep))
+  -- Never the next ranked fight's seed: the dummy is practice, not a preview.
+  local input = buildInput(st, prep, (seedFor(st, { boss = prep.boss, mode = "normal" }) + 7919 * (st.days or 0)) % 2147483646 + 1)
   local s = ns.Simulate(input)
   return { result = s.result, rounds = s.rounds, bossPct = round(100 * math.max(0, s.boss_hp) / s.boss_maxhp), survivors = s.survivors }
 end

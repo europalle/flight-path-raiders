@@ -90,7 +90,7 @@ function P.Hub(st)
   -- This week.
   UI.text(484, 262, "This week", { head = true, size = 16 })
   -- Dungeon runs (Director, 2026-11-28): send a party out for 1, 5 or 10 runs; they come back with everything at once.
-  local now = time()
+  local now = ns.Core.Now()
   local e = st.expedition
   if e then
     local left = g.ExpeditionLeft(st, now)
@@ -110,7 +110,7 @@ function P.Hub(st)
       B().TickWhile(function() return st.expedition ~= nil end)
     else
       UI.button(484, 286, 220, 40, "They're back! Open the report", function()
-        local o = g.Return(st, time())
+        local o = g.Return(st, ns.Core.Now())
         if o then P.Report(o) end
       end, { kind = "primary", size = 13 })
     end
@@ -412,8 +412,8 @@ function P.SendOut()
     UI.panel(200, 110, 560, 330, "panel", "rule", true)
     UI.icon(220, 128, 30, "scroll")
     UI.text(260, 126, "Send them out", { head = true, size = 20 })
-    UI.text(260, 152, "Up to five go on dungeon runs. Each run takes 30 seconds; they're away until they're back, then you get the gold, XP and one handout of loot.", { size = 12, col = "muted", w = 480 })
-    UI.text(220, 196, "Party", { size = 12.5, col = "muted" })
+    UI.text(260, 152, "Up to five go on dungeon runs, 30 seconds each. When they're back: gold, XP and one handout of loot.", { size = 12, col = "muted", w = 480, wrap = true, h = 34 })
+    UI.text(220, 196, "Party", { size = 12.5 })
     for i, id in ipairs(pick.ids) do
       local c = g.byId(st, id)
       if c then
@@ -425,14 +425,14 @@ function P.SendOut()
       end
     end
     UI.text(220, 278, "The lowest level go first, then the lowest geared. Everyone at home gets half the XP.", { size = 11.5, col = "muted", w = 520 })
-    UI.text(220, 306, "How long", { size = 12.5, col = "muted" })
+    UI.text(220, 306, "How long", { size = 12.5 })
     for i, n in ipairs(g.EXPEDITION.runs) do
       local secs = n * g.EXPEDITION.secPerRun
       UI.button(220 + (i - 1) * 176, 324, 170, 40, n .. (n == 1 and " run" or " runs") .. " · " .. (secs < 60 and (secs .. " s") or (math.floor(secs / 60) .. " min")),
         function() pick.runs = n end, { size = 12.5, kind = pick.runs == n and "selected" or "normal" })
     end
     UI.button(420, 380, 150, 40, "Send them", function()
-      local o = g.SendOut(st, pick.ids, pick.runs, time())
+      local o = g.SendOut(st, pick.ids, pick.runs, ns.Core.Now())
       if o.error then B().Toast(o.error) else ns.Audio.Play("tab"); B().Toast("Off they go: back in " .. (pick.runs * g.EXPEDITION.secPerRun) .. " seconds.") end
       B().CloseModal()
     end, { kind = "primary", size = 14 })
@@ -492,7 +492,7 @@ function P.DKPStore()
     UI.panel(200, 110, 560, 330, "panel", "rule", true)
     UI.icon(220, 128, 30, "gem")
     UI.text(260, 126, "DKP store", { head = true, size = 20 })
-    UI.text(260, 152, "You have " .. st.dkp .. " DKP. Pick a boss you've killed and a slot: you get its item for the highest mode you've cleared.", { size = 12, col = "muted", w = 480 })
+    UI.text(260, 152, "You have " .. st.dkp .. " DKP. Pick a boss you've killed and a slot: you get its item for the highest mode you've cleared.", { size = 12, col = "muted", w = 480, wrap = true, h = 34 })
     local x = 220
     for _, b in ipairs(g.BOSSES) do
       local lvl, mode = g.TokenLevel(st, b.id)
@@ -658,7 +658,7 @@ function P.BankItem(where, i)
         { kind = k == 1 and cd.gain > 0 and "selected" or "normal", tip = "Give it to " .. cd.c.name .. UI.traitTip(cd.c) })
       UI.portrait(x + 6, y + 6, 30, cd.c.cls, cd.c.look)
       UI.text(x + 42, y + 13, cd.c.name, { size = 12, w = 66 })
-      UI.text(x + 108, y + 13, (cd.gain > 0 and "+" or "") .. cd.gain, { size = 12, w = 34, justify = "RIGHT" })
+      UI.text(x + 100, y + 13, (cd.gain > 0 and "+" or "") .. cd.gain, { size = 12, w = 34, justify = "RIGHT" })
     end
     if #cands == 0 then UI.text(250, 210, "Nobody on the roster can wear this.", { size = 12, col = "muted" }) end
     UI.button(250, 360, 160, 40, "Sell " .. g.sellValue(it) .. " g", function() B().Toast(g.SellFromBank(st, where, i)); B().CloseModal() end)
@@ -833,10 +833,10 @@ function P.Settings(st, args)
     label(236, "Board name: " .. ns.Sync.Who().guild, "Your runs post under it. /fpr name changes it")
     label(292, "Practice guildies", "Four made-up guilds on your boards until beta")
     seg(560, 272, { { true, "On" }, { false, "Off" } }, s.guildies ~= false, function(v) s.guildies = v; if v then ns.db.guildiesWeek = nil; ns.Sync.Guildies(G().WeekOf(st)) end end, 64)
-    label(348, "End the week now", "Practice: ranked boards still go by the server's reset")
-    UI.button(560, 328, 150, 36, "End the week", function()
-      confirm("End week " .. st.week .. " now? Lockouts reset and benched raiders come back; morale under 20 may quit. Ranked runs still count by the server's week.", function()
-        G().EndWeek(st); B().Render() end, "End the week")
+    label(348, "Practice reset", "Normal lockouts reset; kills pay nothing until the server's reset")
+    UI.button(560, 328, 150, 36, "Practice reset", function()
+      confirm("Reset the Normal lockouts for practice? Until the server's weekly reset, kills pay no gold, DKP or loot, and Heroic and Mythic wait.", function()
+        B().Toast(G().PracticeReset(st)); B().Render() end, "Practice reset")
     end, { size = 12.5 })
   end
   UI.button(820, 466, 96, 40, "Done", function() B().Go("Hub") end, { kind = "primary", size = 19 })
@@ -865,6 +865,10 @@ function P.Boards(st, args)
     UI.button(164 + (i - 1) * 76, 162, 72, 28, r[2], function() B().Go("Boards", { mode = mode, raid = r[1] }) end, { kind = r[1] == raid and "selected" or "normal", size = 11, tip = g.RAIDS[r[1]] })
   end
   local rows = Ld.Raid(view, week, mode, raid)
+  local disputed = Ld.Disputed(view, week, mode, raid)
+  if #disputed > 0 then
+    UI.text(40, 482, "Disputed (two different runs under one name): " .. table.concat(disputed, ", "), { size = 11, col = "bad", w = 270 })
+  end
   for i = 1, math.min(9, #rows) do
     local e = rows[i]
     local y = 198 + (i - 1) * 34

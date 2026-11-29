@@ -1,29 +1,29 @@
-Season bot: 40 guilds, 10 weeks each from a new level-10 guild (2026-11-28, 30 s)
+Season bot: 200 guilds, 10 weeks each from a new level-10 guild (2026-11-29, 108 s)
 First guild week by week:
-w1 gold 1607 dkp 41 (+41) level 60.0 gear 43.1 roster 14 key +2 hall -
-w2 gold 4363 dkp 6 (+105) level 60.0 gear 54.9 roster 14 key +2 hall -
-w3 gold 7438 dkp 46 (+110) level 60.0 gear 56.8 roster 14 key +4 hall -
-w4 gold 10441 dkp 8 (+182) level 60.0 gear 59.9 roster 14 key +10 hall -
-w5 gold 13928 dkp 14 (+186) level 60.0 gear 61.9 roster 14 key +10 hall -
-w6 gold 17641 dkp 57 (+173) level 60.0 gear 63.2 roster 14 key +14 hall -
-w7 gold 20774 dkp 57 (+180) level 60.0 gear 64.4 roster 14 key +10 hall -
-w8 gold 24750 dkp 70 (+203) level 60.0 gear 65.4 roster 14 key +16 hall done w8
-w9 gold 28168 dkp 138 (+188) level 60.0 gear 66.5 roster 14 key +16 hall done w8
-w10 gold 31594 dkp 104 (+166) level 60.0 gear 66.9 roster 14 key +18 hall done w8
-mythic lab: baron: Pick at least one raider.
-mythic lab: baron: Pick at least one raider.
-mythic lab: baron: Pick at least one raider.
-mythic lab: baron: Pick at least one raider.
-  of which dungeon runs 451, keystones 154 an hour
-gold an hour in the air 607 (target 625 +-20%), on raid night -766
-DKP a week once Heroic is open 162 (target 150 +-20%)
+w1 gold 1552 dkp 36 (+36) level 60.0 gear 42.9 roster 14 key +2 hall -
+w2 gold 4717 dkp 8 (+112) level 60.0 gear 54.7 roster 14 key +4 hall -
+w3 gold 7760 dkp 38 (+100) level 60.0 gear 56.5 roster 14 key +2 hall -
+w4 gold 11186 dkp 3 (+185) level 60.0 gear 59.5 roster 14 key +10 hall -
+w5 gold 14531 dkp 109 (+106) level 60.0 gear 59.9 roster 13 key +8 hall -
+w6 gold 17755 dkp 134 (+155) level 60.0 gear 61.0 roster 14 key +14 hall -
+w7 gold 21013 dkp 114 (+160) level 60.0 gear 62.4 roster 14 key +14 hall -
+w8 gold 24443 dkp 92 (+158) level 60.0 gear 63.1 roster 14 key +14 hall -
+w9 gold 27706 dkp 75 (+173) level 60.0 gear 64.4 roster 14 key +14 hall done w9
+w10 gold 31247 dkp 128 (+173) level 60.0 gear 65.9 roster 14 key +18 hall done w9
+mythic lab: magmadad: Locked: finish the Molten Bore attunement first (Journal).
+mythic lab: magmadad: Locked: finish the Molten Bore attunement first (Journal).
+mythic lab: magmadad: Locked: finish the Molten Bore attunement first (Journal).
+mythic lab: magmadad: Locked: finish the Molten Bore attunement first (Journal).
+  of which dungeon runs 451, keystones 157 an hour
+gold an hour in the air 610 (target 625 +-20%), on raid night -766
+DKP a week once Heroic is open 163 (target 150 +-20%)
 hall (920 DKP, without the bank) finished in week 7.7 (target 6-8); with the bank, week 8.5
-level 60 by week 1.0, Heroic Ragnaroast week 7.9, Mythic Ragnaroast week 11.0, Onyxiety week 5.2
-normal first pull on each boss, right card: 134 of 191 kill (70%)
-heroic first pull on each boss, right card: 113 of 189 kill (60%)
-mythic first pull on each boss, right card: 2 of 4 kill (50%)
-mythicEntry first pull on each boss, right card: 5 of 200 kill (3%)
-mythicFewWeeks first pull on each boss, right card: 34 of 184 kill (18%)
-used: DKP store 208, Onyxiety kill 189, achievement 40, attunement talk 80, bank: gave a BoE 3, bank: sold 159, codex 40, day 2400, event played 696, event: disconnect 273, event: drama 29, event: flasks 279, event: mage 19, event: tank 96, expedition 28800, hall: bank 40, hall: barracks 80, hall: dummy 40, hall: tavern 80, hall: trophy 40, hall: warroom 40, heroic kill 996, heroic wipe 394, keystone cleared 3484, keystone failed 3008, mythic kill 3, mythic wipe 19, normal kill 1989, normal wipe 61, quest done 624, ranked record verified 343, respec (tome) 280, tavern hire 126, training dummy 1214, trash gauntlet 651, weekly chest 381
+level 60 by week 1.0, Heroic Ragnaroast week 8.0, Mythic Ragnaroast week 11.0, Onyxiety week 5.2
+normal first pull on each boss, right card: 622 of 953 kill (65%)
+heroic first pull on each boss, right card: 528 of 943 kill (56%)
+mythic first pull on each boss, right card: 1 of 24 kill (4%)
+mythicEntry first pull on each boss, right card: 55 of 990 kill (6%)
+mythicFewWeeks first pull on each boss, right card: 241 of 990 kill (24%)
+used: DKP store 1059, Onyxiety kill 945, achievement 200, attunement talk 398, bank: gave a BoE 16, bank: sold 832, codex 200, day 12000, event played 3366, event: disconnect 1349, event: drama 147, event: flasks 1330, event: mage 46, event: tank 494, expedition 144000, hall: bank 198, hall: barracks 400, hall: dummy 200, hall: tavern 400, hall: trophy 200, hall: warroom 200, heroic kill 4959, heroic wipe 1936, keystone cleared 17706, keystone failed 15294, mythic kill 38, mythic wipe 104, normal kill 9943, normal wipe 351, quest done 3099, ranked record verified 1762, respec (gold) 74, respec (tome) 1400, tavern hire 613, training dummy 6190, trash gauntlet 3289, weekly chest 1900
 targets: all on target
 season: ok

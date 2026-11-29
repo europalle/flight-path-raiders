@@ -248,6 +248,25 @@ if __name__ == "__main__":
         L.execute("FPR_NS.Board.Go('Keystone')"); shot_scales(f"keystone-{theme}")
         click("Start key"); L.execute("FPR_NS.Board.args.opened = -100; FPR_NS.Board.Render()"); shot_scales(f"keyresult-{theme}")
         L.execute("FPR_NS.Board.Go('Hub')")
+        # Phase 4 dialogs (gate check 5), with motion reduced so every line is drawn.
+        L.execute("FlightPathRaidersDB.settings.motion = 'reduced'")
+        L.execute("local st = FlightPathRaidersDB.guild st.expedition = nil FPR_NS.Pages.SendOut()"); shot_scales(f"sendout-{theme}")
+        L.execute("""local st = FlightPathRaidersDB.guild FPR_NS.Board.CloseModal()
+          local ids = FPR_NS.Game.DungeonParty(st) FPR_NS.Game.SendOut(st, ids, 10, 0) local o = FPR_NS.Game.Return(st, 1000)
+          FPR_NS.Pages.Report(o)"""); shot_scales(f"report-{theme}")
+        L.execute("local st = FlightPathRaidersDB.guild FPR_NS.Board.CloseModal() st.pending = {} st.dkp = 400 st.progress.magmadad.normalKills = 3 FPR_NS.Pages.DKPStore()"); shot_scales(f"dkpstore-{theme}")
+        L.execute("""local st = FlightPathRaidersDB.guild FPR_NS.Board.CloseModal()
+          st.progress.magmadad.normalWeek = true FPR_NS.Game.EndWeek(st)
+          if st.chest then FPR_NS.Pages.Chest() end"""); shot_scales(f"chest-{theme}")
+        L.execute("""local st = FlightPathRaidersDB.guild FPR_NS.Board.CloseModal()
+          if st.bank and st.bank.items[1] then FPR_NS.Pages.BankItem('bank', 1) end"""); shot_scales(f"bankitem-{theme}")
+        L.execute("""local st = FlightPathRaidersDB.guild FPR_NS.Board.CloseModal()
+          local E = FPR_NS.Game.EVENTS.disconnect
+          st.event = { pull = st.pulls, boss = 'magmadad', id = 'disconnect', name = E.name, text = E.text, options = E.options, payGold = 60 }
+          st.dummyDay = nil; st.hall.dummy = 1
+          FPR_NS.Board.Go('Prep', { boss = 'magmadad', mode = 'normal' })"""); shot_scales(f"prepevent-{theme}")
+        click("Dummy"); shot_scales(f"dummy-{theme}")
+        L.execute("FlightPathRaidersDB.settings.motion = 'full'; FPR_NS.Board.Go('Hub')")
     print("shots in", os.path.relpath(OUT, ROOT))
     print("smallest text at 70% on a 2560 x 1440 screen: " + ", ".join(f"{n} {px} px" for n, px in SMALLEST))
     for f in FAILS: print("  FAIL", f)

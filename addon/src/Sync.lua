@@ -18,7 +18,7 @@
 local _, ns = ...
 local S = {}
 ns.Sync = S
-S.PREFIX = "FPR"
+S.PREFIX = "FPRaiders"  -- our own prefix, so another addon's "FPR" messages never reach us
 S.PER_TICK = 4
 S.queue, S.jobs, S.asm, S.asked, S.served = {}, {}, {}, {}, {}
 S.stats = { sent = 0, got = 0, rejected = 0, lastWhy = nil }
@@ -82,9 +82,11 @@ local function sendRecord(raw, channel, target)
   for _, chunk in ipairs(ns.Replay.Chunk(raw)) do S.Send(chunk, channel, target) end
 end
 -- Checks a record from a guildie (as a job, since it replays every fight) and keeps it if it holds.
-local function take(raw, sender)
+-- broadcast: the sender posted it to the whole guild, so it must be their own run. A whispered record is one
+-- we asked for (passed along by whoever had it).
+local function take(raw, sender, broadcast)
   S.Job(function()
-    local status, why = Ld().Add(S.Board(), raw)
+    local status, why = Ld().Add(S.Board(), raw, broadcast and sender or nil)
     if status == "rejected" then S.stats.rejected = S.stats.rejected + 1; S.stats.lastWhy = (sender or "?") .. ": " .. tostring(why)
     elseif status == "new" or status == "better" then S.stats.got = S.stats.got + 1 end
   end)
@@ -103,16 +105,26 @@ local function inventory(target)
   if line ~= "" then S.Send("i:" .. line, "WHISPER", target) end
 end
 
+local onMessage
 function S.OnMessage(prefix, msg, channel, sender)
-  if prefix ~= S.PREFIX or type(msg) ~= "string" then return end
+  if prefix ~= S.PREFIX or type(msg) ~= "string" or #msg > 255 then return end
+  local ok, err = pcall(onMessage, msg, channel, sender)
+  if not ok then S.stats.lastWhy = "A message from " .. tostring(sender) .. " was garbled: " .. tostring(err) end
+end
+onMessage = function(msg, channel, sender)
   local who = short(sender)
   if who == S.Me() then return end
   local board = S.Board()
   local kind, rest = string.match(msg, "^(%a):(.*)$")
   if string.sub(msg, 1, 5) == "FPRc:" then
-    S.asm[who] = S.asm[who] or ns.Replay.Assembler()
-    local raw = S.asm[who](msg)
-    if raw then take(raw, who) end
+    local key = who .. ":" .. (channel == "WHISPER" and "w" or "g")
+    S.asm[key] = S.asm[key] or ns.Replay.Assembler()
+    local raw = S.asm[key](msg)
+    if raw then
+      if channel == "WHISPER" then
+        if S.asked[Ld().Hash(raw)] then take(raw, who, false) end  -- whispers only for records we asked for
+      else take(raw, who, true) end
+    end
   elseif kind == "h" then
     local digest, r = string.match(rest, "^([%w%.]+):(%d)$")
     if digest and digest ~= Ld().Digest(board) then
@@ -135,7 +147,7 @@ end
 function S.PostRun(mode, raid)
   S.Job(function()
     local st = ns.Core.Guild()
-    local raw = Ld().RunRecord(st, mode, raid, S.Who(), time and time() or 0)
+    local raw = Ld().RunRecord(st, mode, raid, S.Who(), ns.Core.Now())
     if not raw then return end
     local status, why = Ld().Add(S.Board(), raw)
     if status == "new" or status == "better" then sendRecord(raw, "GUILD")
@@ -145,7 +157,7 @@ end
 function S.PostKey()
   S.Job(function()
     local st = ns.Core.Guild()
-    local raw = Ld().KeyRecord(st, S.Who(), time and time() or 0)
+    local raw = Ld().KeyRecord(st, S.Who(), ns.Core.Now())
     if not raw then return end
     local status = Ld().Add(S.Board(), raw)
     if status == "new" or status == "better" then sendRecord(raw, "GUILD") end
@@ -188,6 +200,7 @@ local function simWeek(g, i, week)
   if key then Ld().Add(S.SimBoard(), key) end
 end
 function S.Guildies(week)
+  if ns.db.prunedWeek ~= week then ns.db.prunedWeek = week; Ld().Prune(S.Board(), week); Ld().Prune(S.SimBoard(), week) end
   if ns.db.settings.guildies == false or ns.db.guildiesWeek == week then return end
   ns.db.guildiesWeek = week
   for i, g in ipairs(S.SIM) do S.Job(function() simWeek(g, i, week) end) end

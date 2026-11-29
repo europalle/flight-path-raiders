@@ -135,7 +135,8 @@ function R.Verify(s, withFrames)
   local r, err = ns.Verify(input)
   if not r then return nil, err end
   if rec.result and (r.checksum ~= rec.result.checksum or r.result ~= rec.result.result or r.rounds ~= rec.result.rounds) then
-    return nil, "the fight does not match its record (checksum " .. r.checksum .. ", record says " .. rec.result.checksum .. ")"
+    return nil, "the fight does not match its record (replayed: " .. r.result .. " in " .. r.rounds .. " rounds, checksum " .. r.checksum
+      .. "; record says: " .. tostring(rec.result.result) .. " in " .. tostring(rec.result.rounds) .. " rounds, checksum " .. tostring(rec.result.checksum) .. ")"
   end
   return r, input
 end
@@ -153,20 +154,30 @@ function R.Chunk(s)
   for i = 1, n do out[i] = "FPRc:" .. id .. ":" .. b36(i) .. ":" .. b36(n) .. ":" .. string.sub(s, (i - 1) * R.CHUNK + 1, i * R.CHUNK) end
   return out
 end
+-- Anything malformed (a bad number, a part outside 1..n, a count that changes) is dropped quietly: chunks come
+-- from other players' addons. At most 8 records are half-built at once per assembler; the oldest goes.
+R.MAX_PARTS = 400
 function R.Assembler()
-  local parts, done = {}, {}
+  local parts, done, order, ndone = {}, {}, {}, 0
   return function(msg)
     local id, i, n, data = string.match(msg, "^FPRc:(%w+):(%w+):(%w+):(.*)$")
-    if not id or done[id] then return nil end  -- repeats of a record already delivered are dropped
-    i, n = n36(i), n36(n)
+    if not id or done[id] or #id > 12 then return nil end  -- repeats of a record already delivered are dropped
+    i, n = tonumber(i, 36), tonumber(n, 36)
+    if not i or not n or n < 1 or n > R.MAX_PARTS or i < 1 or i > n or i ~= math.floor(i) or n ~= math.floor(n) then return nil end
     local p = parts[id]
-    if not p then p = { n = n, have = 0 }; parts[id] = p end
+    if p and p.n ~= n then return nil end
+    if not p then
+      p = { n = n, have = 0 }; parts[id] = p; order[#order + 1] = id
+      if #order > 8 then parts[table.remove(order, 1)] = nil end
+    end
     if not p[i] then p[i] = data; p.have = p.have + 1 end
     if p.have == p.n then
       local s = table.concat(p, "", 1, p.n)
       parts[id] = nil
+      for k = #order, 1, -1 do if order[k] == id then table.remove(order, k) end end
       if b36(hash(s)) ~= id then return nil, "chunks did not add up" end
-      done[id] = true
+      if ndone > 500 then done = {}; ndone = 0 end
+      done[id] = true; ndone = ndone + 1
       return s
     end
   end

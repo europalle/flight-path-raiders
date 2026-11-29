@@ -126,7 +126,7 @@ h2 = good.split("~")[0].split("|"); h2[6] = "Mallory"
 forged.append("|".join(h2) + "~" + rest.replace("|k,", "|w,", 1).replace("|w,", "|k,", 1) if "|k," not in rest else rest.replace("|k,", "|w,", 1))
 chunks = [m for f in forged for m in list(a.eval("FPR_NS.Replay.Chunk")(f).values())]
 for cl in clients:
-    for m in chunks: cl.eval("function(msg) WOW_FIRE('CHAT_MSG_ADDON', 'FPR', msg, 'GUILD', 'Mallory-Realm') end")(m)
+    for m in chunks: cl.eval("function(msg) WOW_FIRE('CHAT_MSG_ADDON', 'FPRaiders', msg, 'GUILD', 'Mallory-Realm') end")(m)
 run_bus()
 check("tampered records are turned away on every client", all("Mallory" not in cl.eval(BOARD) for cl in clients) and all(cl.eval("FPR_NS.Sync.stats.rejected") >= 2 for cl in clients),
       [cl.eval("FPR_NS.Sync.stats.lastWhy") for cl in clients])

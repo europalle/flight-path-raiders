@@ -1,11 +1,11 @@
-"""Season bot report (Phase 4 gate checks 1-3): 40 guilds play a 10-week season from level 10 in LuaJIT
-(tests/season_bot.lua); writes tools/results-season.txt and fails if a target is missed.
+"""Season bot report (Phase 4 gate checks 1-3): 200 guilds play a 10-week season from level 10 in LuaJIT
+(tests/season_bot.lua), 200 by default because 40 swings kill rates by 10 points; writes tools/results-season.txt and fails if a target is missed.
 Usage: python3 tools/season_report.py [guilds]"""
 import os, sys, time
 import lupa.luajit21 as lj
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 ENGINE = ["engine/rng.lua", "engine/data.lua", "engine/sim.lua", "engine/bosses.lua", "engine/validate.lua", "engine/progress.lua", "engine/replay.lua", "engine/game.lua", "engine/ladder.lua"]
-n = int(sys.argv[1]) if len(sys.argv) > 1 else 40
+n = int(sys.argv[1]) if len(sys.argv) > 1 else 200
 L = lj.LuaRuntime()
 for f in ENGINE: L.execute(open(os.path.join(ROOT, f)).read())
 L.execute(f"SEASON_SEEDS = {{}} for i = 1, {n} do SEASON_SEEDS[i] = 1000 + i * 7919 end SEASON_VERBOSE = true SEASON_TARGETS = true")

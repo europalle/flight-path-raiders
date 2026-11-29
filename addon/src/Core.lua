@@ -35,23 +35,28 @@ local MIGRATIONS = {
 -- engine/game.lua bumps st.v when a migration is needed.
 -- The daily reset (quests, tavern): the day number at the server's daily quest reset. Verify at install that
 -- GetQuestResetTime matches WoW: Forever's reset.
-local function dayKey()
-  local now = (time and time()) or 0
-  local untilReset = (GetQuestResetTime and GetQuestResetTime()) or 0
-  return math.floor((now + untilReset) / 86400)
+-- The server's clock (GetServerTime), so moving the PC's clock changes nothing; time() only where it's missing.
+function Core.Now()
+  if GetServerTime then return GetServerTime() end
+  return (time and time()) or 0
 end
+local function dayKey()
+  local untilReset = (GetQuestResetTime and GetQuestResetTime()) or 0
+  return math.floor(math.floor((Core.Now() + untilReset) / 3600 + 0.5) / 24)
+end
+local WEEK_FALLBACK = 486000  -- no API: Tuesdays 15:00 UTC (1970-01-06 15:00 was a Tuesday)
 -- The weekly reset: the server's next weekly reset, in hours and then weeks since 1970, so it stays the same
 -- number all week and every client on the realm agrees on it (the ranked seeds and affixes hang on it).
 function Core.WeekKey()
-  local now = (time and time()) or 0
+  local now = Core.Now()
   local untilReset = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()
-  if not untilReset then untilReset = 604800 - ((now - 140400) % 604800) end  -- no API: Tuesdays 15:00 UTC
+  if not untilReset then untilReset = 604800 - ((now - WEEK_FALLBACK) % 604800) end
   return math.floor(math.floor((now + untilReset) / 3600 + 0.5) / 168)
 end
 function Core.UntilReset()
-  local now = (time and time()) or 0
+  local now = Core.Now()
   local s = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()
-  return s or (604800 - ((now - 140400) % 604800))
+  return s or (604800 - ((now - WEEK_FALLBACK) % 604800))
 end
 function Core.Guild()
   if not ns.db.guild then
@@ -121,9 +126,8 @@ SlashCmdList.FLIGHTPATHRAIDERS = function(msg)
     ns.db.settings.theme = arg
     ns.Board.ApplyTheme()
   elseif cmd == "endweek" then
-    -- Practice only: the lockouts reset now, but ranked runs still count by the server's week.
-    ns.Game.EndWeek(Core.Guild()); if ns.Board.Render then ns.Board.Render() end
-    Core.Print("Week ended early (practice). Ranked boards still go by the server's weekly reset.")
+    -- Practice only (same as Settings, Guild data): Normal lockouts reset, nothing pays until the server's reset.
+    Core.Print(ns.Game.PracticeReset(Core.Guild())); if ns.Board.Render then ns.Board.Render() end
   elseif cmd == "name" then
     local raw = strtrim(string.sub(strtrim(msg or ""), 5))
     if raw == "" then return Core.Print("Board name: " .. ns.Sync.Who().guild .. ". /fpr name <text> changes it (24 letters).") end
