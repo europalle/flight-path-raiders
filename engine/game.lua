@@ -358,7 +358,11 @@ function G.defaultZone(c)
   return MELEE[c.cls .. ":" .. c.spec] and "melee" or "ranged"
 end
 function G.isMeleeSpec(c) return MELEE[c.cls .. ":" .. c.spec] and true or false end
-function G.gearLevel(c) return round((c.gear.weapon.lvl + c.gear.armor.lvl + c.gear.trinket.lvl) / 3) end
+-- An enchanted piece counts 3 levels higher (gold sink, Beta polish): a raider with all three enchanted is a gear level up.
+local function effLvl(it) return it.lvl + (it.ench and G.ENCHANT.levels or 0) end
+function G.gearLevel(c) return round((effLvl(c.gear.weapon) + effLvl(c.gear.armor) + effLvl(c.gear.trinket)) / 3) end
+-- What a slot is worth when comparing loot: a new piece has to beat the enchanted one.
+function G.slotLvl(c, slot) return effLvl(c.gear[slot]) end
 function G.canWear(c, item) return item.slot ~= "armor" or item.type == G.ARMOR[c.cls] end
 function G.byId(st, id) for i = 1, #st.roster do if st.roster[i].id == id then return st.roster[i] end end end
 local byId = G.byId
@@ -889,7 +893,7 @@ local function suggest(st, item, ids)
   for i = 1, #ids do
     local c = byId(st, ids[i])
     if c and G.canWear(c, item) then
-      local g = item.lvl - c.gear[item.slot].lvl
+      local g = item.lvl - G.slotLvl(c, item.slot)
       if g > gain then gain = g; best = c.id end
     end
   end
@@ -1222,7 +1226,7 @@ function G.Assign(st, item, to)
   -- Main-Spec Loot Only: upset when someone else gets gear they could have used. A batch (an expedition's
   -- loot) counts once per character, not once per item (Director, 2026-11-28).
   for _, x in ipairs(group) do
-    if x ~= c and contains(x.traits, "main_spec_loot_only") and G.canWear(x, item) and item.lvl > x.gear[item.slot].lvl then
+    if x ~= c and contains(x.traits, "main_spec_loot_only") and G.canWear(x, item) and item.lvl > G.slotLvl(x, item.slot) then
       local once = item.batch and st.batchHits and st.batchHits[item.batch]
       if not (once and once[K(x.id)]) then
         moraleAdd(x, -3, "someone else got gear")
@@ -1232,7 +1236,7 @@ function G.Assign(st, item, to)
   end
   if contains(c.traits, "main_character") then
     c.looted = true
-    for _, x in ipairs(group) do if x ~= c and G.canWear(x, item) and item.lvl > x.gear[item.slot].lvl then moraleAdd(x, -2, "wanted it") end end
+    for _, x in ipairs(group) do if x ~= c and G.canWear(x, item) and item.lvl > G.slotLvl(x, item.slot) then moraleAdd(x, -2, "wanted it") end end
   end
   local old = c.gear[item.slot]
   c.gear[item.slot] = { name = item.name, slot = item.slot, type = item.type, lvl = item.lvl, q = item.q }
@@ -1437,7 +1441,7 @@ function G.Return(st, now, force)
     for _, id in ipairs(e.ids) do
       local c = byId(st, id)
       for _, sl in ipairs({ "weapon", "armor", "trinket" }) do
-        if c and not taken[K(id) .. sl] and (not low or c.gear[sl].lvl < low) then who, slot, low = c, sl, c.gear[sl].lvl end
+        if c and not taken[K(id) .. sl] and (not low or G.slotLvl(c, sl) < low) then who, slot, low = c, sl, G.slotLvl(c, sl) end
       end
     end
     if who then
@@ -1454,7 +1458,7 @@ function G.Return(st, now, force)
   for i = #st.pending, first, -1 do items[#items + 1] = table.remove(st.pending, i) end
   table.sort(items, function(a, b) if a.lvl ~= b.lvl then return a.lvl > b.lvl end return a.name < b.name end)
   local virt = {}
-  local function vg(c, slot) local k = K(c.id) .. slot return virt[k] or c.gear[slot].lvl end
+  local function vg(c, slot) local k = K(c.id) .. slot return virt[k] or G.slotLvl(c, slot) end
   for _, it in ipairs(items) do
     local best, gain = nil, 0
     for _, id in ipairs(e.ids) do
@@ -1499,7 +1503,7 @@ function G.LootPreview(st, item, to)
   for _, id in ipairs(item.eligible or {}) do
     local x = byId(st, id)
     if x and x ~= c then
-      local wants = G.canWear(x, item) and item.lvl > x.gear[item.slot].lvl
+      local wants = G.canWear(x, item) and item.lvl > G.slotLvl(x, item.slot)
       if contains(x.traits, "discord_lawyer") then lawyer = true end
       if contains(x.traits, "main_spec_loot_only") and wants then
         local once = item.batch and st.batchHits and st.batchHits[item.batch] and st.batchHits[item.batch][K(x.id)]
@@ -1943,6 +1947,63 @@ function G.Codex(st, c)
   st.codex.classes[c.cls] = true; st.codex.rarities[c.rarity] = true
   for _, t in ipairs(c.traits) do st.codex.traits[t] = true end
 end
+-- ---------------------------------------------------------------- gold sinks (Beta polish, 2026-11-29)
+-- The season bot ended week 10 with about 30,000 gold and little to spend it on. Two things to buy, both
+-- optional and both coming back:
+-- Enchants: +1 level on one piece (kept small so the kill rates hold), 5 gold per item level (300 on a level 60 piece). A new piece in that slot
+-- comes without it, so loot keeps the sink going.
+G.ENCHANT = { levels = 1, perLevel = 5 }
+function G.EnchantCost(c, slot) local it = c.gear[slot] return (it and not it.ench) and it.lvl * G.ENCHANT.perLevel or nil end
+function G.Enchant(st, id, slot)
+  local c = byId(st, id)
+  if not c or not c.gear[slot] then return { error = "No such piece." } end
+  local cost = G.EnchantCost(c, slot)
+  if not cost then return { error = "Already enchanted." } end
+  if st.gold < cost then return { error = "Not enough gold (" .. cost .. ")." } end
+  st.gold = st.gold - cost; c.gear[slot].ench = true
+  return { cost = cost, msg = c.name .. "'s " .. c.gear[slot].name .. " is enchanted (+" .. G.ENCHANT.levels .. ")." }
+end
+-- Guild party: once a week, 400 gold, everyone on the roster +10 morale.
+G.PARTY = { cost = 400, morale = 10 }
+function G.GuildParty(st)
+  if st.partyWeek == st.week then return { error = "One party a week. The tavern is still cleaning up." } end
+  if st.gold < G.PARTY.cost then return { error = "Not enough gold (" .. G.PARTY.cost .. ")." } end
+  st.gold = st.gold - G.PARTY.cost; st.partyWeek = st.week
+  for _, c in ipairs(st.roster) do c.morale = math.min(100, c.morale + G.PARTY.morale) end
+  return { cost = G.PARTY.cost, msg = "Guild party! Everyone +" .. G.PARTY.morale .. " morale. Somebody brought a lute." }
+end
+-- Sweeten the deal: a recruit on offer rolls new traits, once each. A third of what they cost to hire, at least 100.
+function G.SweetenCost(o) return (o and not o.sweetened) and math.max(100, round((o.price or 0) / 3)) or nil end
+function G.Sweeten(st, i)
+  local o = st.tavern[i]
+  local cost = G.SweetenCost(o)
+  if not cost then return { error = o and "Already sweetened." or "Gone." } end
+  if st.gold < cost then return { error = "Not enough gold (" .. cost .. ")." } end
+  st.gold = st.gold - cost; o.sweetened = true
+  o.traits = rollTraits(st, o.cls, o.rarity, G.role(o.cls, o.spec))
+  return { cost = cost, msg = o.name .. " thinks it over and shows another side." }
+end
+-- Trophy plaques (cosmetic, with the Trophy Hall): one per boss and mode killed, shown in the Guild tab.
+G.PLAQUE = { normal = 400, heroic = 900, mythic = 2000 }
+function G.PlaqueCost(st, boss, mode)
+  local p = st.progress[boss]
+  if not (st.hall and (st.hall.trophy or 0) > 0) then return nil, "Build the Trophy Hall first." end
+  if not p or (p[mode .. "Kills"] or 0) == 0 then return nil, "Kill it on " .. G.MODES[mode].label .. " first." end
+  if st.plaques and st.plaques[boss .. ":" .. mode] then return nil, "Already on the wall." end
+  return G.PLAQUE[mode]
+end
+function G.Plaque(st, boss, mode)
+  local cost, why = G.PlaqueCost(st, boss, mode)
+  if not cost then return { error = why } end
+  if st.gold < cost then return { error = "Not enough gold (" .. cost .. ")." } end
+  st.gold = st.gold - cost
+  st.plaques = st.plaques or {}
+  st.plaques[boss .. ":" .. mode] = st.week
+  local n = 0
+  for _ in pairs(st.plaques) do n = n + 1 end
+  if n >= 6 then G.Achieve(st, "plaques") end
+  return { cost = cost, msg = "A plaque for " .. G.BOSS[boss].name .. " (" .. G.MODES[mode].label .. ") goes up in the Trophy Hall." }
+end
 G.ACHIEVEMENTS = {
   { id = "first_blood", name = "First Blood", text = "Kill a raid boss.", title = nil },
   { id = "heroic", name = "Heroic Effort", text = "Kill a boss on Heroic.", title = "the Ranked" },
@@ -1956,6 +2017,7 @@ G.ACHIEVEMENTS = {
   { id = "builder", name = "Home Improvement", text = "Build something in the guild hall.", title = nil },
   { id = "drama5", name = "Won Loot Council Five Times", text = "Live through five rounds of loot drama.", title = "Loot Council Survivor" },
   { id = "full", name = "Full House", text = "Have 20 raiders on the roster.", title = nil },
+  { id = "plaques", name = "Patron of the Arts", text = "Put six plaques up in the Trophy Hall.", title = "the Decorated" },
 }
 G.ACH_BY = {}
 for _, a in ipairs(G.ACHIEVEMENTS) do G.ACH_BY[a.id] = a end

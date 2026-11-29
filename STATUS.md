@@ -94,6 +94,8 @@ The Phase 4 gate passed; the team asked for a polish round before calling it bet
 | Living bosses and props on the stage, Onyxiety's Lair backdrop | Done, 0.9.4-alpha |
 | Keystone, hall and leaderboard animations | Done, 0.9.4-alpha |
 | Officer's notes for new guilds | Done, 0.9.4-alpha |
+| Gold sinks: enchants, sweeten the deal, guild party, Trophy Hall plaques | Done, 0.9.7-alpha (season-end gold median about 1,100, was about 30,000; every other target held) |
+| Legal: what has to be cleared before a public listing | Done, `legal/checklist.md` section 6 (nothing blocks a private beta) |
 | In-client check: install checklist and `/fpr apicheck` | Waiting on the Director: [beta install checklist](https://claude.ai/artifact/BKYasTc746n6uLhYt2jqbo) |
 | Beta gate: a real in-game week and the survey (questions 1-3 at 4 or 5) | Waiting on the Director |
 

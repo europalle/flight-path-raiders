@@ -382,3 +382,11 @@ The look is our own original fantasy style: a chunky, hand-painted high-fantasy 
 ```
 The look is our own original fantasy style: a chunky, hand-painted high-fantasy style with warm saturated colours and exaggerated proportions. Draw it as a lovingly clumsy parody, as if a raid leader sketched it in a paper notebook with a dip pen and watercolour: wobbly confident ink outlines, light crosshatching. Original design only: no copies of any existing game's characters, armour sets or interface. Match the drawing style of the attached reference image, on the body template of the attached figure. Flat solid magenta (#FF00FF) background with nothing else on it. One human priest, side view facing right, standing idle, feet on an invisible flat line at the bottom. Simple cream and soft blue robes with a wide rope belt, no wings, no gold armour, no shoulder pauldrons. A small book on a chain at the hip, a candle-topped staff, and a tired, kind expression, like someone who has healed this raid one too many times.
 ```
+
+### F7. Broodmother Onyxiety (2026-11-29, painted; replaced the in-house drawing)
+
+Drawn on white rather than magenta; cut with `art/tools/white_cut.py`, mirrored to face left, then cut into moving parts by `art/tools/cutout_rigs.py`. Source: `art/source/gemini/F7.jpeg`.
+
+```
+Full-body cartoon illustration of "Broodmother Onyxiety", a comically anxious black dragon matriarch, for a World of Warcraft parody game. Hand-inked outlines with loose hatching and soft watercolour washes, the same look as a storybook caricature: muted purple-black scales, warm tan belly plates, half-open leathery wings, big worried yellow eyes with dark bags under them, nervously squeezing a red stress ball in one claw, tail curled around her feet. Standing, three-quarter front view, whole body in frame, plain white background, no text, no shadow on the ground.
+```

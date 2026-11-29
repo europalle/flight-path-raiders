@@ -21,11 +21,12 @@ import sys; sys.path.insert(0, os.path.dirname(__file__))
 from addon_media import export
 textures = export(OUT); files.append("Media.lua")
 for f in SRC: shutil.copy(os.path.join(ROOT, f), os.path.join(OUT, os.path.basename(f))); files.append(os.path.basename(f))
+shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(OUT, "LICENSE"))  # GPL-3.0 travels with the code (legal/checklist.md)
 toc = f"""## Interface: 16001
 ## Title: Flight Path Raiders
 ## Notes: Run a 10-player raid team on your flight paths.
 ## Author: Bubbi
-## Version: 0.9.6-alpha (engine {version})
+## Version: 0.9.7-alpha (engine {version})
 ## SavedVariables: FlightPathRaidersDB
 
 """ + "\n".join(files) + "\n"

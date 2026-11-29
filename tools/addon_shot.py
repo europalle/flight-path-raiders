@@ -278,6 +278,10 @@ if __name__ == "__main__":
           st.dummyDay = nil; st.hall.dummy = 1
           FPR_NS.Board.Go('Prep', { boss = 'magmadad', mode = 'normal' })"""); shot_scales(f"prepevent-{theme}")
         click("Dummy"); shot_scales(f"dummy-{theme}")
+        L.execute("""local st = FlightPathRaidersDB.guild st.gold = 4000 st.hall.trophy = 1
+          st.plaques = { ['magmadad:normal'] = 1 } FPR_NS.Board.CloseModal() FPR_NS.Pages.Trophies()"""); shot_scales(f"trophies-{theme}")
+        L.execute("FPR_NS.Board.CloseModal() FPR_NS.Board.Go('Tavern')"); shot_scales(f"tavern-sinks-{theme}")
+        L.execute("FPR_NS.Board.Go('Roster', { sel = FlightPathRaidersDB.guild.roster[1].id })"); shot_scales(f"roster-sinks-{theme}")
         L.execute("FlightPathRaidersDB.settings.motion = 'full'; FPR_NS.Board.Go('Hub')")
     print("shots in", os.path.relpath(OUT, ROOT))
     print("smallest text at 70% on a 2560 x 1440 screen: " + ", ".join(f"{n} {px} px" for n, px in SMALLEST))

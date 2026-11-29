@@ -247,8 +247,16 @@ function P.Roster(st, args)
     local ry = gy + 20 + (k - 1) * step
     UI.panel(578, ry, 340, 26, "row"); UI.icon(586, ry + 5, 16, slot == "armor" and UI.itemIcon(it, g.ARMOR[c.cls]) or slot)
     UI.text(608, ry + 6, it.name, { size = 12, col = it.q == "epic" and UI.T().rarity.epic or it.q == "rare" and UI.T().rarity.rare or "ink", w = 240 })
-    UI.text(858, ry + 6, "GL " .. it.lvl, { size = 12, w = 52, justify = "RIGHT" })
-    if g.FLAVOUR[it.name] then UI.button(578, ry, 340, 26, nil, nil, { kind = "row", tip = it.name .. "\n" .. g.FLAVOUR[it.name] }) end
+    UI.text(858, ry + 6, "GL " .. it.lvl .. (it.ench and "+" .. g.ENCHANT.levels or ""), { size = 12, w = 52, justify = "RIGHT", col = it.ench and "good" or "ink" })
+    if g.FLAVOUR[it.name] then UI.button(578, ry, 260, 26, nil, nil, { kind = "row", tip = it.name .. "\n" .. g.FLAVOUR[it.name] }) end
+    -- Enchant (gold sink): +1 level on this piece until it's replaced.
+    local ec = g.EnchantCost(c, slot)
+    if ec then
+      UI.button(784, ry + 3, 70, 20, ec .. " g", function()
+        local r = g.Enchant(st, c.id, slot)
+        B().Toast(r.error or r.msg); if not r.error then ns.Audio.Play("build") end; B().Render()
+      end, { size = 11, disabled = st.gold < ec, tip = "Enchant " .. it.name .. ": +" .. g.ENCHANT.levels .. " gear level for " .. ec .. " gold. A new piece in this slot comes without it." })
+    end
   end
   local rcost = g.RespecCost(st, c.id)
   local tomes = st.tomes or 0
@@ -575,23 +583,29 @@ function P.Tavern(st)
     if c.cls == "warlock" then UI.rect(x + 100, y + 12, 64, 16, "accent", 1, "plate"); UI.text(x + 100, y + 14, "Rare find", { size = 11, col = "badtext", w = 64, justify = "CENTER" }) end
     UI.text(x + 10, y + 148, c.name, { head = true, size = 18 })
     UI.icon(x + 11, y + 175, 14, "class-" .. c.cls); UI.text(x + 30, y + 175, c.race .. " " .. UI.title(c.cls), { size = 12, w = 140 })
-    UI.text(x + 10, y + 193, g.specName(c.cls, c.spec), { size = 12, col = "muted" })
+    UI.text(x + 10, y + 193, g.specName(c.cls, c.spec), { size = 12, col = "muted", w = 90 })
+    UI.text(x + 96, y + 193, "Lv " .. g.level(c) .. " · GL " .. g.gearLevel(c), { size = 12, w = 72, justify = "RIGHT" })
     local pips = ({ common = 1, rare = 2, epic = 3, legendary = 4 })[c.rarity] or 1
     for k = 1, 4 do UI.rect(x + 11 + (k - 1) * 9, y + 219, 6, 6, k <= pips and UI.T().rarity[c.rarity] or "barbg") end
     UI.text(x + 54, y + 214, g.RARITY[c.rarity].label, { size = 12, col = UI.T().rarity[c.rarity] })
-    UI.text(x + 96, y + 214, "Lv " .. g.level(c) .. " · GL " .. g.gearLevel(c), { size = 12, w = 70, justify = "RIGHT" })
     UI.text(x + 10, y + 237, "Traits", { size = 11, col = "muted" })
     for k, t in ipairs(c.traits) do
       local ty = y + 254 + (k - 1) * 18
       UI.text(x + 10, ty, g.TRAITS[t].name, { size = 12, w = 158 })
       UI.button(x + 6, ty - 2, 164, 18, nil, nil, { kind = "row", tip = g.TRAITS[t].name .. ": " .. g.TRAITS[t].text })
     end
-    local full = #st.roster >= g.ECON.rosterMax
+    local full = #st.roster >= g.rosterMax(st)
+    local sc = g.SweetenCost(c)
+    if sc then
+      UI.button(x + 64, y + 233, 104, 20, "Sweeten " .. sc .. " g", function()
+        local r = g.Sweeten(st, i); B().Toast(r.error or r.msg); B().Render()
+      end, { size = 11, disabled = st.gold < sc, tip = "Offer a signing bonus: " .. c.name .. " rolls new traits. Once per recruit." })
+    end
     UI.button(x + 8, 442, 160, 40, "Hire " .. UI.money(c.price) .. " g", function() B().Toast(g.Hire(st, i)); B().Render() end,
-      { disabled = full or st.gold < c.price, tip = full and "Roster full (15). Dismiss someone first." or st.gold < c.price and "Not enough gold." or nil })
+      { disabled = full or st.gold < c.price, tip = full and ("Roster full (" .. g.rosterMax(st) .. "). Dismiss someone first.") or st.gold < c.price and "Not enough gold." or nil })
   end
   UI.icon(26, 498, 16, "warn")
-  UI.text(48, 498.5, "Roster " .. #st.roster .. " / 15. Hired raiders start at morale 70 and count as new for 2 weeks. Hover a trait for what it does.", { size = 11.5, col = "muted" })
+  UI.text(48, 498.5, "Roster " .. #st.roster .. " / " .. g.rosterMax(st) .. ". Hired raiders start at morale 70 and count as new for 2 weeks. Hover a trait for what it does.", { size = 11.5, col = "muted" })
 end
 
 -- ------------------------------------------------------------------ the guild (Phase 4, #42): hall, bank, achievements
@@ -665,15 +679,22 @@ function P.Guild(st, args)
     UI.icon(660, y + 1, 14, got and "check" or "lock")
     UI.text(680, y, a.name, { size = 11.5, col = got and "ink" or "muted", w = 240 })
     UI.button(656, y - 2, 268, 20, nil, nil, { kind = "row", tip = a.name .. ": " .. a.text .. (a.title and ("\nTitle: " .. a.title) or "") .. (got and ("\nDone in week " .. got) or "") })
-    y = y + 22
+    y = y + 20
   end
   local cx = st.codex or { classes = {}, traits = {}, rarities = {} }
   local nc, nt = 0, 0
   for _ in pairs(cx.classes) do nc = nc + 1 end
   for _ in pairs(cx.traits) do nt = nt + 1 end
-  UI.text(660, 448, "Codex", { size = 12.5 })
-  UI.text(660, 468, nc .. " of 9 classes · " .. nt .. " of 19 traits recruited", { size = 11.5, col = "muted", w = 264 })
-  if st.hall and (st.hall.trophy or 0) > 0 then UI.text(660, 488, "Trophy Hall: best Heroic score " .. UI.money(st.bestScore or 0), { size = 11.5, w = 264 }) end
+  UI.text(660, 462, "Codex: " .. nc .. " of 9 classes, " .. nt .. " of 19 traits recruited", { size = 11.5, col = "muted", w = 264 })
+  local partied = st.partyWeek == st.week
+  UI.button(656, 488, 132, 28, partied and "Partied this week" or ("Guild party " .. g.PARTY.cost .. " g"), function()
+    local r = g.GuildParty(st); B().Toast(r.error or r.msg); if not r.error then ns.Audio.Play("chest") end; B().Render()
+  end, { size = 11, disabled = partied or st.gold < g.PARTY.cost, tip = "Once a week: everyone +" .. g.PARTY.morale .. " morale." })
+  local trophy = st.hall and (st.hall.trophy or 0) > 0
+  local np = 0
+  for _ in pairs(st.plaques or {}) do np = np + 1 end
+  UI.button(794, 488, 132, 28, "Trophy Hall (" .. np .. ")", function() P.Trophies() end,
+    { size = 11, disabled = not trophy, tip = trophy and ("Plaques for your kills. Best Heroic score " .. UI.money(st.bestScore or 0) .. ".") or "Build the Trophy Hall first." })
 end
 -- Giving a banked item to someone (it binds when equipped) or selling it.
 function P.BankItem(where, i)
@@ -977,4 +998,35 @@ function P.Boards(st, args)
   local stt = S.stats
   UI.text(660, 480, "Checked by replay: " .. stt.got .. " kept, " .. stt.rejected .. " turned away", { size = 11, col = "muted", w = 264 })
   if stt.lastWhy then UI.button(656, 496, 272, 20, nil, nil, { kind = "row", tip = "Last record turned away:\n" .. stt.lastWhy }) ; UI.text(660, 500, "Why was one turned away?", { size = 11, col = "muted", w = 264 }) end
+end
+
+-- The Trophy Hall: a plaque for every boss and mode killed (gold, cosmetic).
+function P.Trophies()
+  local g = G()
+  B().OpenModal(function(st)
+    UI.panel(150, 96, 660, 380, "panel", "rule", true)
+    UI.icon(170, 114, 30, "chest")
+    UI.text(212, 112, "The Trophy Hall", { head = true, size = 20 })
+    UI.text(212, 138, "A plaque for every boss and mode you've killed. Only for show. Six earns a title.", { size = 12, col = "muted", w = 560 })
+    local modes = { "normal", "heroic", "mythic" }
+    for m, mode in ipairs(modes) do UI.text(400 + (m - 1) * 130, 166, g.MODES[mode].label, { size = 12.5, col = "muted", w = 120, justify = "CENTER" }) end
+    for i, b in ipairs(g.RAID_BOSSES) do
+      local y = 186 + (i - 1) * 40
+      UI.panel(170, y, 620, 34, "row")
+      UI.text(182, y + 10, b.name, { size = 12.5, w = 210 })
+      for m, mode in ipairs(modes) do
+        local x = 400 + (m - 1) * 130
+        local has = st.plaques and st.plaques[b.id .. ":" .. mode]
+        if has then
+          UI.icon(x + 4, y + 9, 16, "check"); UI.text(x + 24, y + 10, "On the wall", { size = 11.5, col = "good", w = 96 })
+        else
+          local cost, why = g.PlaqueCost(st, b.id, mode)
+          UI.button(x, y + 4, 120, 26, UI.money(cost or g.PLAQUE[mode]) .. " g", function()
+            local r = g.Plaque(st, b.id, mode); B().Toast(r.error or r.msg); if not r.error then ns.Audio.Play("build") end
+          end, { size = 11, disabled = not cost or st.gold < cost, tip = why or ("A plaque for " .. b.name .. " on " .. g.MODES[mode].label) })
+        end
+      end
+    end
+    UI.button(670, 430, 120, 34, "Close", function() B().CloseModal() end)
+  end)
 end

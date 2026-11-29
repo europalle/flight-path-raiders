@@ -2,6 +2,17 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.7-alpha (2026-11-29), gold sinks
+
+- Late-game gold has uses now (the season bot used to finish week 10 with about 30,000 gold and nothing to buy):
+  - **Enchants** (Roster, next to each piece of gear): +1 gear level on that piece for 5 gold per item level. A new piece in that slot comes without it, and loot suggestions now compare against the enchanted level.
+  - **Sweeten the deal** (Tavern): a recruit on offer rolls new traits, once each, for a third of their hiring price (at least 100 gold).
+  - **Guild party** (Guild tab): once a week, 400 gold, everyone +10 morale.
+  - **Trophy Hall plaques** (Guild tab, after building the Trophy Hall): a plaque for each boss and mode you've killed, 400, 900 or 2,000 gold. Only for show; six earn the title "the Decorated".
+- With them, a steady player ends the season with about 1,100 gold instead of 30,000, and the kill rates, DKP and hall timing stay on target.
+- The Tavern shows the real roster limit (Barracks raise it).
+- The addon folder now includes the licence (GPL-3.0).
+
 ## 0.9.6-alpha (2026-11-29)
 
 - Broodmother Onyxiety is painted now (the Director's new art), cut into parts like the others: her head twitches, she squeezes her stress ball, fidgets with the other claw, and flaps her wing (hard, when she's in the air). Her whelps are tiny copies of her.

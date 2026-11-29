@@ -356,6 +356,26 @@ L.execute("WOW_CHAT = {}")
 slash("apicheck")
 chat = L.eval("table.concat(WOW_CHAT or {}, '\\n')") or ""
 check("/fpr apicheck lists the reset timers, addon messages and sounds", all(x in chat for x in ("weekly reset timer", "server clock", "addon messages", "sounds")), chat[:300])
+# Gold sinks (Beta polish): enchants, sweetening a recruit, the guild party, trophy plaques.
+L.execute("""local st = FPR_NS.Game.NewGame(311, { level = 60 }) st.gold = 5000 st.dkp = 500
+  for _, b in ipairs(FPR_NS.Game.BOSSES) do st.progress[b.id].normalKills = 1 end
+  FlightPathRaidersDB.guild = st FPR_NS.Board.Go('Roster', { sel = st.roster[1].id })""")
+g0 = L.eval("FlightPathRaidersDB.guild.gold"); gl0 = L.eval("FPR_NS.Game.gearLevel(FlightPathRaidersDB.guild.roster[1])")
+cost = L.eval("FPR_NS.Game.EnchantCost(FlightPathRaidersDB.guild.roster[1], 'weapon')")
+press(f"{cost} g")
+check("enchanting a piece costs gold and marks it", L.eval("FlightPathRaidersDB.guild.gold") == g0 - cost and L.eval("FlightPathRaidersDB.guild.roster[1].gear.weapon.ench") == True)
+L.execute("FPR_NS.Board.Go('Tavern')")
+t0 = L.eval("table.concat(FlightPathRaidersDB.guild.tavern[1].traits, ',')")
+press(f"Sweeten {L.eval('FPR_NS.Game.SweetenCost(FlightPathRaidersDB.guild.tavern[1])')} g")
+check("sweetening the deal gives a recruit new traits, once", L.eval("FlightPathRaidersDB.guild.tavern[1].sweetened") == True)
+L.execute("for _, c in ipairs(FlightPathRaidersDB.guild.roster) do c.morale = 50 end FPR_NS.Game.Build(FlightPathRaidersDB.guild, 'trophy') FPR_NS.Board.Go('Guild')")
+press(f"Guild party {L.eval('FPR_NS.Game.PARTY.cost')} g")
+check("a guild party lifts everyone's morale, once a week", L.eval("FlightPathRaidersDB.guild.roster[1].morale") == 60 and "Partied this week" in text())
+press("Trophy Hall (0)")
+check("the Trophy Hall lists a plaque for each kill", "The Trophy Hall" in text() and "400 g" in text())
+press("400 g")
+check("and a plaque goes up for gold", L.eval("next(FlightPathRaidersDB.guild.plaques) ~= nil"))
+L.execute("FPR_NS.Board.CloseModal() FPR_NS.Board.Go('Hub')")
 # Keyboard reach on every page (Phase 4 gate check 5): Tab visits every visible button.
 L.execute("FPR_NS.Board.Go('Hub')")
 reach = L.eval("""function(page, args)

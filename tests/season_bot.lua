@@ -79,6 +79,35 @@ for si, seed in ipairs(seeds) do
       G.Hire(st, best); use("tavern hire")
     end
   end
+  -- Gold sinks (Beta polish): enchant the raid's gear and put plaques up once there's gold to spare.
+  local function enchant()
+    local list = {}
+    for _, c in ipairs(st.roster) do list[#list + 1] = c end
+    table.sort(list, function(a, b) return G.gearLevel(a) > G.gearLevel(b) end)
+    for i = 1, math.min(10, #list) do
+      for _, sl in ipairs({ "weapon", "armor", "trinket" }) do
+        local cost = G.EnchantCost(list[i], sl)
+        if cost and st.gold > cost + 800 then local r = G.Enchant(st, list[i].id, sl) if not r.error then use("enchant"); agg.sunk = (agg.sunk or 0) + cost end end
+      end
+    end
+  end
+  local function plaques()
+    for _, b in ipairs(G.RAID_BOSSES) do
+      for _, mode in ipairs({ "normal", "heroic", "mythic" }) do
+        local cost = G.PlaqueCost(st, b.id, mode)
+        if cost and st.gold > cost + 1500 then local r = G.Plaque(st, b.id, mode) if not r.error then use("plaque"); agg.sunk = (agg.sunk or 0) + cost end end
+      end
+    end
+  end
+  local function party()
+    local low = 0
+    for _, c in ipairs(st.roster) do if c.morale < 60 then low = low + 1 end end
+    if (low >= 2 or st.gold > 3000) then local r = G.GuildParty(st) if not r.error then use("guild party"); agg.sunk = (agg.sunk or 0) + r.cost end end
+  end
+  local function sweeten()
+    if st.gold < 2500 then return end
+    for i = 1, #st.tavern do local r = G.Sweeten(st, i) if not r.error then use("sweeten"); agg.sunk = (agg.sunk or 0) + r.cost end end
+  end
   local keyDungeon = 0
   local seenFirst = {}
   local function keystone()
@@ -105,6 +134,10 @@ for si, seed in ipairs(seeds) do
     local rich = st.gold > ((mode == "normal") and 250 or 150)
     prep.cons = { food = true, elixirs = rich, flasks = rich and (mode ~= "normal" or st.gold > 500) }
     if bare then prep.cons = { food = false, elixirs = false, flasks = false } end  -- the design doc's "no preparation"
+    if mode == "mythic" and st.gold > 1500 then  -- world buffs for a Mythic night, when there's gold to spare
+      prep.buffs = prep.buffs or {}
+      for _, wb in ipairs(G.WB_ORDER) do if not st.buffs[wb] then prep.buffs[wb] = true; use("world buff") end end
+    end
     if boss.id == "ragnaroast" then
       for _, id in ipairs(prep.ids) do local z = prep.zones[id] or prep.zones[tostring(id)] end
     end
@@ -188,7 +221,7 @@ for si, seed in ipairs(seeds) do
         local fg = 0
         for _ = 1, 3 do if fg < 12 then local g = gain(function() if keystone() then fg = fg + 1 end end); air = air + g; agg.keyGold = (agg.keyGold or 0) + g end end
         local q0 = st.gold
-        talk(); hall(); store(); bank(); hire(); dummy()
+        talk(); hall(); store(); bank(); sweeten(); hire(); dummy(); enchant(); party()
         agg.airGold = agg.airGold + air; agg.airMin = agg.airMin + 60
         agg.spentDay = (agg.spentDay or 0) + (q0 - st.gold)
         G.NewDay(st); use("day")
@@ -196,6 +229,7 @@ for si, seed in ipairs(seeds) do
         -- Raid night, on the ground.
         local g0 = st.gold
         local min = raidNight()
+        plaques()
         agg.groundGold = agg.groundGold + (st.gold - g0); agg.groundMin = agg.groundMin + math.max(min, 5)
         hall(); store()
       end
@@ -233,6 +267,10 @@ for si, seed in ipairs(seeds) do
   end
   -- Mythic lab: the season-end roster, a fresh lockout, the right card and full consumables, first pull on each
   -- boss (the season itself reaches Mythic too late for a fair count).
+  -- The season's gold, before the lab below hands out its own.
+  agg.endGold = (agg.endGold or 0) + st.gold
+  agg.endList = agg.endList or {}
+  agg.endList[#agg.endList + 1] = st.gold
   for _, lab in ipairs({ { "mythicEntry", 66 }, { "mythicFewWeeks", 74 } }) do
   G.EndWeek(st)
   st.progress.ragnaroast.heroicKills = math.max(1, st.progress.ragnaroast.heroicKills)
@@ -255,6 +293,7 @@ for si, seed in ipairs(seeds) do
   if st.codex then use("codex") end
   if st.ach and next(st.ach) then use("achievement") end
   agg.hallWeek[si] = hallDone or (WEEKS + 1)
+
   agg.hallCore = agg.hallCore or {}
   agg.hallCore[si] = hallCore or (WEEKS + 1)
 end
@@ -265,6 +304,10 @@ local airH = agg.airGold / (agg.airMin / 60)
 say(string.format("  of which dungeon runs %d, keystones %d an hour", floor((agg.expGold or 0) / (agg.airMin / 60)), floor((agg.keyGold or 0) / (agg.airMin / 60))))
 local groundH = agg.groundMin > 0 and agg.groundGold / (agg.groundMin / 60) or 0
 say(string.format("gold an hour in the air %d (target 625 +-20%%), on raid night %d", floor(airH + 0.5), floor(groundH + 0.5)))
+table.sort(agg.endList or {})
+local function pct(q) local l = agg.endList or {} return #l > 0 and l[math.max(1, math.ceil(#l * q))] or 0 end
+say(string.format("gold at the end of the season: median %d, 90th percentile %d (target: median under 6,000, ten hours in the air); %d a week spent on enchants, plaques, parties and sweetening",
+  pct(0.5), pct(0.9), floor((agg.sunk or 0) / #seeds / WEEKS + 0.5)))
 say(string.format("DKP a week once Heroic is open %d (target 150 +-20%%)", floor(mean(agg.dkpWeeks) + 0.5)))
 say(string.format("hall (920 DKP, without the bank) finished in week %.1f (target 6-8); with the bank, week %.1f", weeks(agg.hallCore), weeks(agg.hallWeek)))
 say(string.format("level 60 by week %.1f, Heroic Ragnaroast week %.1f, Mythic Ragnaroast week %.1f, Onyxiety week %.1f",
@@ -286,11 +329,12 @@ local function within(name, v, lo, hi) if v < lo or v > hi then off[#off + 1] = 
 within("gold an hour in the air", airH, 500, 750)
 within("DKP a week", mean(agg.dkpWeeks), 120, 180)
 within("hall week", weeks(agg.hallCore), 6, 8)
+within("season-end gold (median)", pct(0.5), 0, 6000)
 within("Normal first pull %", rate("normal"), 60, 80)
 within("Heroic right card %", rate("heroic"), 40, 60)
 within("Mythic a few weeks in %", rate("mythicFewWeeks"), 15, 30)
 for _, need in ipairs({ "expedition", "quest done", "DKP store", "trash gauntlet", "keystone cleared", "weekly chest", "attunement talk", "normal kill",
-  "heroic kill", "mythic kill", "Onyxiety kill", "hall: warroom", "bank: sold", "event played", "codex", "training dummy", "ranked record verified", "tavern hire" }) do
+  "heroic kill", "mythic kill", "Onyxiety kill", "hall: warroom", "bank: sold", "event played", "codex", "training dummy", "ranked record verified", "tavern hire", "enchant", "plaque", "guild party", "sweeten" }) do
   if not agg.used[need] then off[#off + 1] = "never used: " .. need end
 end
 if SEASON_TARGETS then say("targets: " .. (#off == 0 and "all on target" or table.concat(off, "; "))) end
