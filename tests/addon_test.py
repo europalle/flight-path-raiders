@@ -341,6 +341,16 @@ press("Dummy")
 check("the Training Dummy runs once a day and costs nothing", L.eval("FlightPathRaidersDB.guild.dummyDay ~= nil") and L.eval("FlightPathRaidersDB.guild.gold") == g0
       and L.eval("FlightPathRaidersDB.guild.pulls") == p0 and "Dummy" in [str(L.eval("WOW_BUTTONS()")[k].labelText) for k in range(1, len(L.eval("WOW_BUTTONS()")) + 1)])
 L.execute("FPR_NS.Board.Go('Hub')")
+# The officer's note walks a new guild through its first weeks (Beta polish).
+L.execute("FlightPathRaidersDB.guild = FPR_NS.Game.NewGame(4242); FPR_NS.Board.Go('Hub')")
+check("a new level-10 guild is told to send a party out", "Officer: Send a party on dungeon runs" in text())
+press("Officer's note: click to go there")
+check("and the note opens the send-out window", "Send them out" in text())
+L.execute("FPR_NS.Board.CloseModal(); local st = FlightPathRaidersDB.guild for _, c in ipairs(st.roster) do c.level = 60; c.caught = true end FPR_NS.Board.Go('Hub')")
+check("at level 60 it moves on to the raid", "Officer:" in text() and "dungeon runs" not in text(), text()[:300])
+L.execute("FlightPathRaidersDB.settings.tips = false FPR_NS.Board.Render()")
+check("and Settings can turn the notes off", "Officer:" not in text())
+L.execute("FlightPathRaidersDB.settings.tips = true")
 # Keyboard reach on every page (Phase 4 gate check 5): Tab visits every visible button.
 L.execute("FPR_NS.Board.Go('Hub')")
 reach = L.eval("""function(page, args)

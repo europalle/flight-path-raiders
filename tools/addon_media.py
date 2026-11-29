@@ -88,6 +88,15 @@ def export(out_dir):
             for y in range(256): px[x, y] = tuple(int(c * 255) for c in panel[:3]) + (a,)
         cave.alpha_composite(shade)
         save(cave, f"stage-{theme}")
+        # Onyxiety's Lair (Beta polish): the same cave, cooled to dusk purple and darker, so her raid reads as
+        # somewhere else without new painting.
+        from PIL import ImageEnhance
+        lair = cave.convert("RGB")
+        r, g, b = lair.split()
+        lair = Image.merge("RGB", (r.point(lambda v: int(v * 0.62)), g.point(lambda v: int(v * 0.55)), b.point(lambda v: min(255, int(v * 0.85 + 40)))))
+        lair = ImageEnhance.Contrast(lair).enhance(1.1).convert("RGBA")
+        lair.alpha_composite(shade)
+        save(lair, f"stage-onyx-{theme}")
         m = T["metal"]
         save(gradmap(piece("B1-13.png", w=256, h=16), m), f"edge-h-{theme}")
         save(gradmap(piece("B1-03.png", w=16, h=256), m), f"edge-v-{theme}")
@@ -122,6 +131,14 @@ def export(out_dir):
         save(cave, "boss-" + bid); bosses.append(bid)
         cut = Image.open(found[0]).convert("RGBA"); cut = cut.crop(cut.getbbox())
         save(fit(cut, 256), "bossart-" + bid)
+    # Props for the playback stage (Beta polish): adds and objects the fights spawn, from Art's kit.
+    PROPS = {"pup-1": "F3-magmadad-pup-1", "pup-2": "F3-magmadad-pup-2", "pup-3": "F3-magmadad-pup-3", "bomb": "F4-baron-bomb",
+             "staff": "F5-lucifrown-staff", "intern-1": "F6-majordomo-intern-1", "intern-2": "F6-majordomo-intern-2"}
+    for name, src in PROPS.items():
+        f = os.path.join(ROOT, "art/kit/bosses", src + ".png")
+        if os.path.exists(f):
+            im = Image.open(f).convert("RGBA"); im = im.crop(im.getbbox())
+            save(fit(im, 128), "prop-" + name)
     # Ragnaroast as puppet parts (issue #9): each part squeezed into a power-of-two texture; Media.lua records each
     # part's real size and place on a 1600 x 1500 rig, so the addon draws them in proportion and animates them.
     RIG = {"arm-raised": (1080, 230), "arm-low": (260, 520), "body": (450, 420), "head": (670, 40), "pot": (410, 1080)}

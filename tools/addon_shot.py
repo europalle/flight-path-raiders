@@ -228,6 +228,18 @@ if __name__ == "__main__":
         shot_scales(f"playback-rig-{theme}")
         L.execute("FPR_NS.Board.Go('Playback', { out = FPR_NS.Board.args.out, prep = FPR_NS.Board.args.prep, round = 11, t = 0.3 })")
         shot_scales(f"playback-sunk-{theme}")
+        # Every other boss alive on the stage (Beta polish), at a round that shows its adds, bomb or flight.
+        for bid, codes in (("magmadad", "60"), ("baron", "61"), ("lucifrown", "68"), ("majordomo", "63"), ("onyxiety", "81")):
+            L.execute(f"""local st = FlightPathRaidersDB.guild local G = FPR_NS.Game
+              for _, b in ipairs(G.RAID_BOSSES) do st.progress[b.id].normalKills = math.max(1, st.progress[b.id].normalKills) end
+              st.attune = st.attune or {{}} for id in pairs(G.ATTUNE) do st.attune[id] = {{ step = 99, got = 0, done = true }} end
+              local prep = G.DefaultPrep(st, "{bid}", "normal") prep.tactic = "playsafe"
+              local out = G.Pull(st, prep)
+              local want, r = {{ {codes} }}, 3
+              for _, e in ipairs(out.run.events) do for _, c in ipairs(want) do if e.c == c then r = e.r + ((c == 61) and 0 or 1) break end end if r ~= 3 then break end end
+              FPR_SHOT_R = math.min(r, out.run.rounds)
+              FPR_NS.Board.Go("Playback", {{ out = out, prep = prep, round = FPR_SHOT_R, t = 0.55 }})""")
+            shot_scales(f"playback-{bid}-{theme}")
         L.execute("FlightPathRaidersDB.guild = FPR_NS.Game.NewGame(%d, { level = 60 }); FPR_NS.Board.Go('Hub')" % (seed * 104729))
         click("Prep pull"); click("Spread"); click("Pull")
         for _ in range(8): L.eval("WOW_TICK(0.9)")
@@ -243,7 +255,7 @@ if __name__ == "__main__":
         click("Settings"); shot_scales(f"settings-{theme}"); click("Done")
         L.execute("local st = FlightPathRaidersDB.guild st.dkp = 600 for _, b in ipairs({'bank', 'barracks', 'warroom'}) do FPR_NS.Game.Build(st, b) end for i = 1, 5 do FPR_NS.Game.Stash(st, { name = 'Test Ring', slot = 'trinket', lvl = 50 + i, q = 'rare', boe = true }) end FPR_NS.Game.Achieve(st, 'first_blood')")
         L.execute("FPR_NS.Board.Go('Guild')"); shot_scales(f"guild-{theme}")
-        L.execute("for i = 1, 12 do FPR_NS.Sync.Pump() end FPR_NS.Board.Go('Boards')"); shot_scales(f"boards-{theme}")
+        L.execute("for i = 1, 12 do FPR_NS.Sync.Pump() end FPR_NS.Board.Go('Boards') FPR_NS.Board.args.opened = -100 FPR_NS.Board.Render()"); shot_scales(f"boards-{theme}")
         L.execute("FPR_NS.Board.Go('Journal', { view = 'attune' })"); shot_scales(f"attune-{theme}")
         L.execute("FPR_NS.Board.Go('Keystone')"); shot_scales(f"keystone-{theme}")
         click("Start key"); L.execute("FPR_NS.Board.args.opened = -100; FPR_NS.Board.Render()"); shot_scales(f"keyresult-{theme}")

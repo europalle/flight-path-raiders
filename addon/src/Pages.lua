@@ -62,6 +62,16 @@ function P.Hub(st)
     if lp then UI.text(270, 172, "Last pull: " .. g.BOSS[lp.prep.boss].name .. ", " .. (lp.result == "kill" and "kill" or (lp.result .. ", boss at " .. lp.bossPct .. "%")) .. ".", { size = 12.5 }) end
     UI.button(756, 146, 162, 62, "Prep pull", function() B().Go("Prep", { boss = b.id, mode = mode }) end, { kind = "primary", size = 20 })
     if st.chest then UI.button(756, 214, 162, 30, "Weekly chest!", function() P.Chest() end, { size = 13, tip = "Last week filled it: pick one" }) end
+    -- The officer's note: the one next thing worth doing in the first weeks (Settings can turn it off).
+    local goal = ns.db.settings.tips ~= false and g.NextGoal(st)
+    if goal then
+      UI.icon(270, 206, 16, "scroll")
+      UI.text(292, 204, "Officer: " .. goal.text, { size = 12, col = "accent", w = 450, wrap = true, h = 34 })
+      UI.button(266, 200, 480, 40, nil, function()
+        if goal.page == "Loot" then P.LootWindow() elseif goal.page == "SendOut" then if not st.expedition then P.SendOut() end
+        else B().Go(goal.page, goal.args) end
+      end, { kind = "row", tip = "Officer's note: click to go there" })
+    end
   else
     UI.text(270, 140, "Everything is dead this week.", { head = true, size = 20 })
     UI.text(270, 170, "The lockouts reset with the server " .. P.untilReset() .. ".", { size = 13, col = "muted" })
@@ -347,11 +357,18 @@ function P.KeystoneResult(st, args)
     UI.panel(x, 232, 296, 140, "row")
     local fgt = o.fights[i]
     local a = math.max(0, math.min(1, (age - 0.5 * i) / 0.4))
+    -- Before each result lands: the boss portrait shakes for a moment ("fighting").
+    local fighting = fgt and fgt.id and a <= 0 and age > 0.5 * i - 0.5
+    if fighting then
+      local sh = math.floor(math.sin(age * 40) * 3)
+      UI.tex(x + 196 + sh, 244, 88, 88, "dboss-" .. fgt.id)
+      UI.text(x + 14, 276, "Fighting...", { size = 16, col = "muted" })
+    end
     if fgt and a > 0 then
       if fgt.id then UI.tex(x + 196, 244, 88, 88, "dboss-" .. fgt.id, { alpha = a, dim = fgt.result == "kill" and false }) end
       UI.text(x + 14, 244, fgt.boss, { head = true, size = 16, alpha = a, w = 180 })
       local won = fgt.result == "kill"
-      UI.text(x + 14, 276, won and "Down" or (fgt.result == "enrage" and "Enraged" or "Wiped"), { size = 20, col = won and "good" or "bad", alpha = a })
+      UI.text(x + 14, 276 - (1 - a) * 8, won and "Down" or (fgt.result == "enrage" and "Enraged" or "Wiped"), { size = 20 + (1 - a) * 14, col = won and "good" or "bad", alpha = a })
       UI.text(x + 14, 310, fgt.rounds .. " rounds · " .. fgt.survivors .. " standing", { size = 12.5, alpha = a })
       if fgt.line then UI.text(x + 14, 338, fgt.line, { size = 11.5, col = "muted", alpha = a, w = 270, wrap = true, h = 30 }) end
     elseif not fgt then
@@ -590,12 +607,19 @@ function P.Guild(st, args)
     local lvl = (st.hall and st.hall[b.id]) or 0
     local cost = g.HallCost(st, b.id)
     UI.panel(36, y, 276, 52, "row")
+    -- Just built: the row glows and a rising "built" stamp, for a moment.
+    local age = args.built == b.id and ((GetTime and GetTime() or 0) - (args.builtAt or 0)) or 99
+    if age < 1.6 and ns.db.settings.motion ~= "reduced" then
+      UI.rect(36, y, 276, 52, "good", 0.35 * (1 - age / 1.6), "row")
+      UI.text(150, y + 14 - age * 14, "Built!", { head = true, size = 18 + (1 - math.min(1, age * 3)) * 10, col = "good", alpha = 1 - age / 1.6, w = 120, justify = "CENTER", outline = true })
+      B().Animate(1.6 - age)
+    end
     UI.text(46, y + 5, b.name .. (lvl > 0 and (#b.costs > 1 and (" " .. lvl .. "/" .. #b.costs) or " · built") or ""), { size = 13, col = lvl > 0 and "good" or "ink", w = 170 })
     UI.text(46, y + 24, b.text, { size = 11, col = "muted", w = 170, wrap = true, h = 26 })
     if cost then
       UI.button(222, y + 10, 82, 32, cost .. " DKP", function()
         local r = g.Build(st, b.id)
-        if r.error then B().Toast(r.error) else ns.Audio.Play("build"); B().Toast(r.built .. " built! " .. (r.say or "")) end
+        if r.error then B().Toast(r.error) else ns.Audio.Play("build"); B().Toast(r.built .. " built! " .. (r.say or "")); args.built = b.id; args.builtAt = GetTime and GetTime() or 0 end
         B().Render()
       end, { size = 11.5, disabled = not open or st.dkp < cost, tip = not open and "The hall isn't open yet." or st.dkp < cost and "Not enough DKP." or ("Build " .. b.name) })
     end
@@ -838,7 +862,9 @@ function P.Settings(st, args)
     seg(560, 176, { { true, "On" }, { false, "Off" } }, s.sound ~= false, function(v) s.sound = v end, 64)
     label(252, "Effects", "Reduced: no shaking, no floating numbers")
     seg(560, 232, { { "full", "Full" }, { "reduced", "Reduced" } }, s.motion or "full", function(v) s.motion = v end, 90)
-    UI.text(262, 292, "In combat the board hands every key back to the game.", { size = 12, col = "muted", w = 640 })
+    label(308, "Officer's notes", "One suggested next step on the hub in the first weeks")
+    seg(560, 288, { { true, "On" }, { false, "Off" } }, s.tips ~= false, function(v) s.tips = v end, 64)
+    UI.text(262, 348, "In combat the board hands every key back to the game.", { size = 12, col = "muted", w = 640 })
   else
     heading(104, "Guild data")
     UI.text(262, 122, "Your guild is saved with your account (FlightPathRaidersDB). Week " .. st.week .. ", " .. #st.roster .. " raiders.", { size = 12.5, w = 640 })
@@ -862,6 +888,11 @@ end
 -- Built from checked run records only (engine/ladder.lua): your guildies' and, until beta, practice guildies'.
 function P.Boards(st, args)
   local g, Ld, S = G(), ns.Ladder, ns.Sync
+  args.opened = args.opened or (GetTime and GetTime() or 0)
+  local age = (ns.db.settings.motion == "reduced") and 99 or ((GetTime and GetTime() or 0) - args.opened)
+  if age < 1.5 then B().Animate(1.5 - age) end
+  -- Rows slide in one after another the first moment the page opens.
+  local function slide(i) local a = math.max(0, math.min(1, (age - 0.08 * i) / 0.25)) return a, math.floor((1 - a) * 24) end
   local view = S.View()
   local week = g.WeekOf(st)
   local mode, raid = args.mode or "heroic", args.raid or "molten"
@@ -888,12 +919,13 @@ function P.Boards(st, args)
   for i = 1, math.min(9, #rows) do
     local e = rows[i]
     local y = 198 + (i - 1) * 34
+    local sa, sdx = slide(i)
     local name, sim, mine = who(e)
-    UI.panel(36, y, 276, 30, "row")
-    UI.text(44, y + 8, i .. ".", { size = 12.5, w = 22, col = i == 1 and "good" or "ink" })
-    UI.text(66, y + 3, e.guild, { size = 12, w = 160, col = mine and "good" or "ink" })
-    UI.text(66, y + 17, e.tag .. (sim and " · practice" or ""), { size = 11, w = 160, col = "muted" })
-    UI.text(226, y + 8, UI.money(e.score), { size = 12.5, w = 78, justify = "RIGHT" })
+    UI.panel(36 + sdx, y, 276, 30, "row")
+    UI.text(44 + sdx, y + 8, i .. ".", { alpha = sa, size = 12.5, w = 22, col = i == 1 and "good" or "ink" })
+    UI.text(66 + sdx, y + 3, e.guild, { alpha = sa, size = 12, w = 160, col = mine and "good" or "ink" })
+    UI.text(66 + sdx, y + 17, e.tag .. (sim and " · practice" or ""), { alpha = sa, size = 11, w = 160, col = "muted" })
+    UI.text(226 + sdx, y + 8, UI.money(e.score), { alpha = sa, size = 12.5, w = 78, justify = "RIGHT" })
     UI.button(36, y, 276, 30, nil, nil, { kind = "row", tip = name .. "\n" .. e.kills .. " kills, " .. e.wipes .. " wipes, " .. e.benched .. " benched\n" .. e.fights .. " pulls, every one replayed and checked" })
   end
   if #rows == 0 then UI.text(40, 206, "No " .. g.MODES[mode].label .. " runs in " .. g.RAIDS[raid] .. " yet this week.", { size = 12, col = "muted", w = 270, wrap = true, h = 40 }) end
@@ -909,12 +941,13 @@ function P.Boards(st, args)
   for i = 1, math.min(10, #keys) do
     local e = keys[i]
     local y = 164 + (i - 1) * 34
+    local sa, sdx = slide(i)
     local name, sim, mineK = who(e)
-    UI.panel(346, y, 276, 30, "row")
-    UI.text(354, y + 8, i .. ".", { size = 12.5, w = 22, col = i == 1 and "good" or "ink" })
-    UI.text(376, y + 3, e.guild, { size = 12, w = 160, col = mineK and "good" or "ink" })
-    UI.text(376, y + 17, e.tag .. (sim and " · practice" or ""), { size = 11, w = 160, col = "muted" })
-    UI.text(536, y + 8, "+" .. e.level .. " · " .. e.rounds .. "r", { size = 12.5, w = 78, justify = "RIGHT" })
+    UI.panel(346 + sdx, y, 276, 30, "row")
+    UI.text(354 + sdx, y + 8, i .. ".", { alpha = sa, size = 12.5, w = 22, col = i == 1 and "good" or "ink" })
+    UI.text(376 + sdx, y + 3, e.guild, { alpha = sa, size = 12, w = 160, col = mineK and "good" or "ink" })
+    UI.text(376 + sdx, y + 17, e.tag .. (sim and " · practice" or ""), { alpha = sa, size = 11, w = 160, col = "muted" })
+    UI.text(536 + sdx, y + 8, "+" .. e.level .. " · " .. e.rounds .. "r", { alpha = sa, size = 12.5, w = 78, justify = "RIGHT" })
     UI.button(346, y, 276, 30, nil, nil, { kind = "row", tip = name .. "\n+" .. e.level .. " in " .. e.rounds .. " rounds" })
   end
   if #keys == 0 then UI.text(350, 172, "No keystones cleared this season yet.", { size = 12, col = "muted", w = 270 }) end

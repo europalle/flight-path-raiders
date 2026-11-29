@@ -2,6 +2,14 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.4-alpha (2026-11-29), beta polish 2
+
+- The bosses come alive in playback: they breathe, lunge on their big hits and glow red before one lands. Magmadad's pups bound in, Majordomo's interns charge the raid while he waits at the back, Baron's bomb hangs over whoever is marked and then goes off, Lucifrown's staff flares when he curses or frowns, and Onyxiety lifts into the air with her shadow under her, whelps at her feet.
+- Onyxiety's Lair has its own backdrop: the cave at dusk.
+- Keystone results: each boss portrait shakes while the party fights it, then the result stamps down.
+- A building that goes up in the Guild tab glows with a "Built!" stamp. Leaderboard rows slide in when the page opens.
+- Officer's notes: a new guild gets one suggested next step on the hub (send a party out, hire, the attunement, the first pull, a keystone, the hall, Heroic). Click it to go there. Turn them off in Settings, Accessibility.
+
 ## 0.9.3-alpha (2026-11-29), beta polish 1
 
 - Dungeon runs feel better: every batch of 10 ends with a guaranteed rare drop, made for whoever in the party has the weakest piece (5 runs: a 50% chance, 1 run: 10%). It replaces the small chance of a drop on each run. Runs pay a little more gold (6% of a dungeon, was 5%).

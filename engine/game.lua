@@ -1835,6 +1835,35 @@ G.HALL = {
 G.HALL_BY = {}
 for _, b in ipairs(G.HALL) do G.HALL_BY[b.id] = b end
 function G.rosterMax(st) return G.ECON.rosterMax + 5 * ((st.hall and st.hall.barracks) or 0) end
+-- The officer's note (Beta polish, guided first weeks): the one next thing worth doing, worked out from the
+-- guild as it is, so it never needs ticking off. Each step opens one more system; nil once the guild knows its way.
+-- Returns { id, text, page, args }.
+function G.NextGoal(st)
+  local everRanked = false
+  for _, b in ipairs(G.RAID_BOSSES) do local p = st.progress[b.id] if p and ((p.heroicKills or 0) > 0 or (p.heroicWipes or 0) > 0) then everRanked = true end end
+  local anyKill = false
+  for _, b in ipairs(G.RAID_BOSSES) do local p = st.progress[b.id] if p and p.normalKills > 0 then anyKill = true end end
+  local built = false
+  for _, v in pairs(st.hall or {}) do if v > 0 then built = true end end
+  local L = avgLevel(st)
+  if #st.pending > 0 then return { id = "loot", text = "Loot is waiting. Hand it out: the best fit is already picked.", page = "Loot" } end
+  if L < G.LEVEL.raidGate then
+    return { id = "level", text = "Send a party on dungeon runs. They level fast and bring gear home (raids open at level " .. G.LEVEL.raidGate .. ").", page = "SendOut" }
+  end
+  if #st.roster < 10 then return { id = "hire", text = "A raid takes 10. Hire from the Tavern.", page = "Tavern" } end
+  if not G.attuned(st, "molten") and not anyKill then
+    return { id = "attune", text = "Read the Molten Bore attunement in the Journal: it opens Heroic later.", page = "Journal", args = { view = "attune" } }
+  end
+  if not anyKill then return { id = "pull", text = "Pull Magmadad on Normal. Pick a tactic card; the recap after a wipe says what went wrong.", page = "Hub" } end
+  if (st.keystone == nil or (st.keystone.best or 0) == 0) and L >= G.LEVEL.cap then
+    return { id = "key", text = "Try a keystone: five raiders, three dungeon bosses, 60 rounds on the clock.", page = "Keystone" }
+  end
+  if G.hallOpen(st) and not built then return { id = "hall", text = "The guild hall is open: spend DKP on it in the Guild tab.", page = "Guild" } end
+  if G.heroicOpen(st) and not everRanked then
+    return { id = "heroic", text = "Heroic is open. Every Heroic run posts to the guild's leaderboards (Boards tab).", page = "Hub" }
+  end
+  return nil
+end
 function G.hallOpen(st)
   local killed = false
   for _, b in ipairs(G.RAID_BOSSES) do local p = st.progress[b.id] if p and p.normalKills > 0 then killed = true end end

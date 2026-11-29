@@ -208,6 +208,55 @@ function P.DrawRig(rig, id, ox, oy, sc, f, nextEv, p, still, alpha)
     end
   end
 end
+-- The boss on the stage, alive (Beta polish): it breathes, lunges on its big hits, glows red before one lands,
+-- lifts off when it's away (Onyxiety in the air), and sinks when it dies. Reduced motion: only the flash.
+local BIG = { [23] = true, [25] = true, [62] = true, [68] = true, [83] = true, [84] = true, [82] = true, [66] = true }
+function P.DrawBoss(b, run, r, f, evs, nextEv, p, still, flash, shake)
+  local t = GetTime and GetTime() or 0
+  local x, y, w, h, a = 360 + shake, 110, 270, 270, flash
+  if not still then
+    local breath = math.sin(t * 2) * 0.018
+    h = h * (1 + breath); y = y + 270 - h
+    for _, e in ipairs(evs) do if BIG[e.c] and p < 0.35 then x = x - math.floor(math.sin(p / 0.35 * math.pi) * 22) end end
+    if f.w and b.id == "onyxiety" then y = y - 50 - math.sin(t * 1.5) * 8; w, h = w * 0.72, h * 0.72; x = x + 40  -- in the air
+    elseif f.w then w, h = w * 0.7, h * 0.7; x = x + 60; y = y + 80; a = a * 0.7 end  -- not in the fight yet: at the back
+    if run.result == "kill" and r >= run.rounds then y = y + p * 50; a = a * (1 - p * 0.6) end
+  end
+  local warn = false
+  for _, e in ipairs(nextEv) do if BIG[e.c] and p > 0.5 then warn = true end end
+  if warn then
+    local pulse = 0.35 + 0.3 * math.abs(math.sin(p * 10))
+    UI.tex(x - 8, y - 8, w + 16, h + 16, "bossart-" .. b.id, { alpha = still and 0.4 or pulse, tint = { 1, 0.25, 0.1 } })
+  end
+  if f.w and b.id == "onyxiety" and not still then UI.rect(x + w * 0.2, 372, w * 0.6, 8, "scrim", 0.35) end  -- her shadow on the floor
+  UI.tex(x, y, w, h, "bossart-" .. b.id, { alpha = a })
+  -- Lucifrown leans on his staff; it flares when he curses or frowns.
+  if b.id == "lucifrown" then
+    local hot = false
+    for _, e in ipairs(evs) do if e.c == 66 or e.c == 68 then hot = true end end
+    UI.tex(x + w - 40, y + 30, 70, 240, "prop-staff", { alpha = a, tint = hot and { 1, 0.6, 1 } or nil })
+  end
+end
+-- What the fight spawns, in front of the boss: Magmadad's pups, Majordomo's interns, Onyxiety's whelps.
+local ADDS = { magmadad = { "prop-pup-1", "prop-pup-2", "prop-pup-3" }, majordomo = { "prop-intern-1", "prop-intern-2" }, onyxiety = { "bossart-onyxiety" } }
+local SPAWN = { [60] = true, [63] = true, [81] = true }
+function P.DrawAdds(b, f, evs, p, still)
+  local list = ADDS[b.id]
+  local n = f.a or 0
+  if not list or n <= 0 then return end
+  local fresh = false
+  for _, e in ipairs(evs) do if SPAWN[e.c] then fresh = true end end
+  local t = GetTime and GetTime() or 0
+  local size = (b.id == "onyxiety") and 54 or 66
+  for i = 1, math.min(n, 6) do
+    local sc = (fresh and not still) and math.min(1, p * 2.5) or 1
+    local hop = still and 0 or math.floor(math.abs(math.sin(t * 4 + i * 1.3)) * 6)
+    local s = size * sc
+    local x = 356 + (i - 1) * 42 + (size - s) / 2
+    local y = ((b.id == "onyxiety") and (230 + (i % 2) * 30) or 318) - hop + (size - s) / 2
+    UI.tex(x, y, s, s, list[1 + (i - 1) % #list])
+  end
+end
 local LOGCOL = { [31] = "bad", [23] = "warn", [25] = "warn", [62] = "warn", [68] = "warn", [30] = "good", [32] = "good", [34] = "good", [35] = "good", [22] = "good" }
 function P.Playback(st, args)
   local g = G()
@@ -231,7 +280,7 @@ function P.Playback(st, args)
   end
   -- Stage: the boss on the right, the raid by zone on the left.
   UI.panel(24, 70, 610, 340)
-  UI.tex(25 + shake, 71, 608, 338, "stage-" .. UI.theme)
+  UI.tex(25 + shake, 71, 608, 338, (g.raidOf(b.id) == "onyx" and "stage-onyx-" or "stage-") .. UI.theme)
   local bob = still and 0 or math.floor(math.sin((GetTime and GetTime() or 0) * 2) * 3 + 0.5)
   local rig = ns.MEDIA.rigs and ns.MEDIA.rigs[b.id]
   if rig or (ns.MEDIA.bosses and ns.MEDIA.bosses[b.id]) then
@@ -239,7 +288,8 @@ function P.Playback(st, args)
     local hit = (prev.b or run.bossMax) - (f.b or run.bossMax)
     local flash = (hit > run.bossMax / 25 and p < 0.25) and 0.75 or 1
     if rig then P.DrawRig(rig, b.id, 346 + shake, 104, 0.18, f, nextEv or {}, p, still, flash)
-    else UI.tex(360 + shake, 110 + bob, 270, 270, "bossart-" .. b.id, { alpha = flash }) end
+    else P.DrawBoss(b, run, r, f, evs, nextEv or {}, p, still, flash, shake) end
+    P.DrawAdds(b, f, evs, p, still)
     if not still and hit > 0 then
       UI.text(470, 150 - p * 40, "-" .. hit, { head = true, size = 22, col = "warn", alpha = 1 - p * 0.8, w = 120, justify = "CENTER", outline = true })
     end
@@ -278,6 +328,21 @@ function P.Playback(st, args)
   for _, e in ipairs(nextEv) do
     if (e.c == 23 or e.c == 61) and pos[e.a] and p > 0.5 then
       UI.rect(pos[e.a][1] - 3, pos[e.a][2] - 3, 52, 52, "bad", 0.25 + 0.35 * math.abs(math.sin(p * 12)), "row")
+    end
+  end
+  -- Baron's bomb: it hangs over whoever is marked, then goes off.
+  if b.id == "baron" then
+    local tt = GetTime and GetTime() or 0
+    for _, e in ipairs(nextEv) do
+      if e.c == 61 and pos[e.a] then
+        UI.tex(pos[e.a][1] + 4, pos[e.a][2] - 44 - (still and 0 or math.abs(math.sin(tt * 5)) * 6), 38, 38, "prop-bomb")
+      end
+    end
+    for _, e in ipairs(evs) do
+      if e.c == 62 and pos[e.a] and not still and p < 0.6 then
+        local s = 38 + p * 90
+        UI.tex(pos[e.a][1] + 23 - s / 2, pos[e.a][2] + 10 - s / 2, s, s, "prop-bomb", { alpha = 1 - p / 0.6, tint = { 1, 0.5, 0.2 } })
+      end
     end
   end
   -- Call-outs: one speech line from someone this round happened to.
