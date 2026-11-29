@@ -351,6 +351,11 @@ check("at level 60 it moves on to the raid", "Officer:" in text() and "dungeon r
 L.execute("FlightPathRaidersDB.settings.tips = false FPR_NS.Board.Render()")
 check("and Settings can turn the notes off", "Officer:" not in text())
 L.execute("FlightPathRaidersDB.settings.tips = true")
+# /fpr apicheck (beta install checklist) runs without errors and reports each feature.
+L.execute("WOW_CHAT = {}")
+slash("apicheck")
+chat = L.eval("table.concat(WOW_CHAT or {}, '\\n')") or ""
+check("/fpr apicheck lists the reset timers, addon messages and sounds", all(x in chat for x in ("weekly reset timer", "server clock", "addon messages", "sounds")), chat[:300])
 # Keyboard reach on every page (Phase 4 gate check 5): Tab visits every visible button.
 L.execute("FPR_NS.Board.Go('Hub')")
 reach = L.eval("""function(page, args)

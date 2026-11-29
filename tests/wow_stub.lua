@@ -159,3 +159,5 @@ Ambiguate = function(name) return (string.match(name, "^([^%-]+)")) end
 -- the tests use the API path the way the client does.
 C_DateAndTime = { GetSecondsUntilWeeklyReset = function() local now = time() return 604800 - ((now - 543600) % 604800) end }
 GetServerTime = function() return time() end
+date = date or os.date
+C_ChatInfo.IsAddonMessagePrefixRegistered = function(p) return p == WOW_PREFIX end

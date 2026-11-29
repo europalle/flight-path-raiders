@@ -8,6 +8,7 @@ Each build the Director installs gets a version here, newest first.
 - Onyxiety's Lair has its own backdrop: the cave at dusk.
 - Keystone results: each boss portrait shakes while the party fights it, then the result stamps down.
 - A building that goes up in the Guild tab glows with a "Built!" stamp. Leaderboard rows slide in when the page opens.
+- /fpr apicheck: lists the game features the addon relies on (reset timers, server clock, addon messages, sounds) as OK or MISSING, for the beta install checklist.
 - Officer's notes: a new guild gets one suggested next step on the hub (send a party out, hire, the attunement, the first pull, a keystone, the hall, Heroic). Click it to go there. Turn them off in Settings, Accessibility.
 
 ## 0.9.3-alpha (2026-11-29), beta polish 1

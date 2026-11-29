@@ -55,3 +55,28 @@ function ns.SelfTestRun(sync)
     end
   end)
 end
+
+-- /fpr apicheck (beta install): which WoW: Forever APIs the addon leans on are really there, and which sound
+-- cues found a sound. One line each, OK or MISSING, so the install checklist can be filled in from chat.
+function ns.ApiCheck()
+  local P = ns.Core.Print
+  local function line(ok, what, detail) P((ok and "|cff60ff60OK|r " or "|cffff6060MISSING|r ") .. what .. (detail and (": " .. detail) or "")) end
+  local untilReset = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset and C_DateAndTime.GetSecondsUntilWeeklyReset()
+  line(untilReset ~= nil, "weekly reset timer", untilReset and (math.floor(untilReset / 3600) .. " h to the reset, week key " .. ns.Core.WeekKey()) or "falls back to Tuesdays 15:00 UTC")
+  line(GetServerTime ~= nil, "server clock", GetServerTime and ("server " .. date("!%H:%M", GetServerTime()) .. " UTC, PC " .. date("!%H:%M", time()) .. " UTC") or "uses the PC clock")
+  line(GetQuestResetTime ~= nil, "daily reset timer", GetQuestResetTime and (math.floor(GetQuestResetTime() / 3600) .. " h to the daily reset") or nil)
+  local reg = C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered and C_ChatInfo.IsAddonMessagePrefixRegistered(ns.Sync.PREFIX)
+  line(C_ChatInfo and C_ChatInfo.SendAddonMessage ~= nil, "addon messages", reg and "prefix registered" or "prefix not confirmed")
+  line(IsInGuild and IsInGuild(), "in a guild", IsInGuild and IsInGuild() and (GetGuildInfo("player") or "?") or "leaderboard sync needs a guild")
+  line(C_Timer and C_Timer.NewTicker ~= nil, "timers (sync sends a few messages a second)")
+  local found, missing = 0, {}
+  for cue, names in pairs(ns.Audio.CUES) do
+    local ok = false
+    for _, n in ipairs(names) do if SOUNDKIT and type(SOUNDKIT[n]) == "number" then ok = true end end
+    if ok then found = found + 1 else missing[#missing + 1] = cue end
+  end
+  table.sort(missing)
+  line(#missing == 0, "sounds", found .. " cues found" .. (#missing > 0 and (", silent: " .. table.concat(missing, ", ")) or ""))
+  local S = ns.Sync.stats
+  P("sync so far: " .. S.sent .. " messages sent, " .. S.got .. " records kept, " .. S.rejected .. " turned away" .. (S.lastWhy and (" (last: " .. S.lastWhy .. ")") or ""))
+end

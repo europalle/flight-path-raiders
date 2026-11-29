@@ -83,3 +83,18 @@ The milestone plan's Phase 4 gate, made measurable. Fixed now that the phase has
 - Solo development: all guild interaction is simulated in tests.
 - Commits end with the attribution lines; decisions go in `design/decisions.md`.
 - No em dashes in anything drafted.
+
+## Beta polish (2026-11-29)
+
+The Phase 4 gate passed; the team asked for a polish round before calling it beta (Director: "Beta should be close to a finished product").
+
+| Step | Status |
+| --- | --- |
+| Expedition feel: batch chest, live run ticker | Done, 0.9.3-alpha (season bot still on target: 591 gold an hour) |
+| Living bosses and props on the stage, Onyxiety's Lair backdrop | Done, 0.9.4-alpha |
+| Keystone, hall and leaderboard animations | Done, 0.9.4-alpha |
+| Officer's notes for new guilds | Done, 0.9.4-alpha |
+| In-client check: install checklist and `/fpr apicheck` | Waiting on the Director: [beta install checklist](https://claude.ai/artifact/BKYasTc746n6uLhYt2jqbo) |
+| Beta gate: a real in-game week and the survey (questions 1-3 at 4 or 5) | Waiting on the Director |
+
+Known art debt: Onyxiety is drawn in-house in a flatter style than the painted bosses; Ragnaroast is the only boss with separate moving parts.

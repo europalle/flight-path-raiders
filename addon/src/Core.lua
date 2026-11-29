@@ -105,7 +105,7 @@ events:SetScript("OnEvent", function(_, event, name)
 end)
 
 local function help()
-  Core.Print("/fpr opens the board. /fpr selftest checks the combat engine. /fpr scale 70-120 sets the size. /fpr theme light|dark|auto. /fpr reset puts the board back in the middle. /fpr name sets the name your runs post under.")
+  Core.Print("/fpr opens the board. /fpr selftest checks the combat engine. /fpr apicheck lists the game features the addon uses. /fpr scale 70-120 sets the size. /fpr theme light|dark|auto. /fpr reset puts the board back in the middle. /fpr name sets the name your runs post under.")
 end
 
 SLASH_FLIGHTPATHRAIDERS1 = "/fpr"
@@ -116,6 +116,8 @@ SlashCmdList.FLIGHTPATHRAIDERS = function(msg)
     ns.Board.Toggle()
   elseif cmd == "selftest" then
     ns.SelfTestRun()
+  elseif cmd == "apicheck" then
+    ns.ApiCheck()
   elseif cmd == "scale" then
     local n = tonumber(arg)
     if not n or n < 70 or n > 120 then return Core.Print("Scale is 70 to 120 (percent).") end
