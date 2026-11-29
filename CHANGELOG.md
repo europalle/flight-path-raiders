@@ -2,6 +2,11 @@
 
 Each build the Director installs gets a version here, newest first.
 
+## 0.9.3-alpha (2026-11-29), beta polish 1
+
+- Dungeon runs feel better: every batch of 10 ends with a guaranteed rare drop, made for whoever in the party has the weakest piece (5 runs: a 50% chance, 1 run: 10%). It replaces the small chance of a drop on each run. Runs pay a little more gold (6% of a dungeon, was 5%).
+- While the party is away, the hub counts the runs ("Run 4/10") and flashes each dungeon's last boss going down. Hover for the runs cleared so far.
+
 ## 0.9.2-alpha (2026-11-29)
 
 - "End the week" is now "Practice reset" (Settings, Guild data): the Normal lockouts reset, but kills pay nothing and Heroic and Mythic wait until the server's weekly reset. /fpr endweek does the same.

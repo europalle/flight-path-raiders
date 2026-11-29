@@ -98,7 +98,18 @@ function P.Hub(st)
       local done = 1 - left / (e.runs * g.EXPEDITION.secPerRun)
       UI.panel(484, 286, 220, 40, "row")
       UI.bar(492, 312, 204, 6, done, "accent")
-      UI.text(494, 292, "Back in " .. string.format("%d:%02d", math.floor(left / 60), left % 60), { size = 12, w = 100 })
+      -- The runs tick past: which one they're on, and for a few seconds after each, the dungeon's last boss going down.
+      local per = g.EXPEDITION.secPerRun
+      local gone = math.max(0, now - (e.start or (e.done - e.runs * per)))
+      local run = math.min(e.runs, math.floor(gone / per) + 1)
+      local justDone = math.floor(gone / per)
+      local D = g.DUNGEONS[1 + ((e.batch or 1) + justDone - 1) % #g.DUNGEONS]
+      local flash = justDone >= 1 and (gone % per) < 4 and D
+      if flash then
+        UI.text(494, 292, ns.Data.BOSSES[D.bosses[#D.bosses]].name:match("(%S+)$") .. " down!", { size = 12, w = 96, col = "good" })
+      else
+        UI.text(494, 292, "Run " .. run .. "/" .. e.runs .. " · " .. string.format("%d:%02d", math.floor(left / 60), left % 60), { size = 12, w = 96 })
+      end
       -- The party's faces, bobbing along the road.
       local t = GetTime and GetTime() or 0
       for i, id in ipairs(e.ids) do
@@ -106,7 +117,12 @@ function P.Hub(st)
         local hop = (ns.db.settings.motion == "reduced") and 0 or math.floor(math.abs(math.sin(t * 3 + i)) * 3)
         if c then UI.portrait(592 + (i - 1) * 21, 289 - hop, 19, c.cls, c.look) end
       end
-      UI.button(484, 286, 220, 40, nil, nil, { kind = "row", tip = e.runs .. " dungeon runs. Back in " .. string.format("%d:%02d", math.floor(left / 60), left % 60) .. "." })
+      local lines = {}
+      for r = 1, math.min(justDone, 10) do
+        local Dr = g.DUNGEONS[1 + ((e.batch or 1) + r - 1) % #g.DUNGEONS]
+        lines[#lines + 1] = "Run " .. r .. ": " .. Dr.name .. ", cleared"
+      end
+      UI.button(484, 286, 220, 40, nil, nil, { kind = "row", tip = e.runs .. " dungeon runs. Back in " .. string.format("%d:%02d", math.floor(left / 60), left % 60) .. "." .. (#lines > 0 and ("\n" .. table.concat(lines, "\n")) or "") })
       B().TickWhile(function() return st.expedition ~= nil end)
     else
       UI.button(484, 286, 220, 40, "They're back! Open the report", function()

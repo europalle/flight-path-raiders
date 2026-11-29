@@ -1262,7 +1262,7 @@ end
 -- Dungeons are unlimited (design doc 2). Gold and gear scale with the party's level: about 5 gold at level 15.
 -- scale (per mille, default 1000) is how much of a full dungeon this run is worth: an expedition run takes 30
 -- seconds where a dungeon was priced at 5 minutes, so it brings a share of the gold, the experience and the drops.
-function G.Dungeon(st, ids, scale)
+function G.Dungeon(st, ids, scale, noItems)
   scale = scale or 1000
   ids = ids or G.DungeonParty(st)
   if #ids < 1 then return { error = "Pick a party." } end
@@ -1282,7 +1282,7 @@ function G.Dungeon(st, ids, scale)
   local lo, hi = gearFor(L, D.itemLvl[1], D.itemLvl[2])
   out.items = {}
   for boss = 1, 3 do
-   if scale >= 1000 or rint(st, 1000) <= scale then
+   if not noItems and (scale >= 1000 or rint(st, 1000) <= scale) then
     local slot = pick(st, { "weapon", "armor", "trinket" })
     local rare = boss == 3
     local it = { name = pick(st, names[slot]), slot = slot, lvl = rrange(st, rare and lo or math.max(1, lo - 3), rare and hi or math.max(1, hi - 3)),
@@ -1383,7 +1383,7 @@ end
 -- so the rules stay deterministic.
 -- A run is 30 seconds (Director, 2026-11-28) and worth scale/1000 of a dungeon, so an hour of runs earns what an
 -- hour of dungeons was priced at (Tuning, season bot, 2026-11-28).
-G.EXPEDITION = { secPerRun = 30, runs = { 1, 5, 10 }, scale = 50 }
+G.EXPEDITION = { secPerRun = 30, runs = { 1, 5, 10 }, scale = 60 }
 function G.isAway(st, id)
   local e = st.expedition
   if not e then return false end
@@ -1410,8 +1410,10 @@ function G.Return(st, now, force)
   local out = { runs = e.runs, gold = 0, levels = {}, quests = {}, tomes = 0, sold = 0, soldGold = 0, items = {},
     line = G.BACK_LINES[1 + ((e.batch or 1) - 1) % #G.BACK_LINES] }
   local ups = {}
+  out.log = {}
   for r = 1, e.runs do
-    local o = G.Dungeon(st, e.ids, G.EXPEDITION.scale)
+    local o = G.Dungeon(st, e.ids, G.EXPEDITION.scale, true)
+    out.log[r] = o.gold or 0
     out.gold = out.gold + (o.gold or 0)
     for _, q in ipairs(o.quests or {}) do out.quests[#out.quests + 1] = q end
     for _, u in ipairs(o.levels or {}) do
@@ -1419,6 +1421,33 @@ function G.Return(st, now, force)
       if seen then seen.to = u.to else ups[K(u.id)] = { id = u.id, name = u.name, from = u.from, to = u.to }; out.levels[#out.levels + 1] = ups[K(u.id)] end
     end
     if o.tome then out.tomes = out.tomes + 1 end
+  end
+  -- The batch chest (Beta polish, 2026-11-29): one guaranteed drop per 10 runs (fewer runs: that share of a
+  -- chance), made for whoever in the party has the weakest piece, in that slot. It replaces each run's small
+  -- chance of a drop, so a batch always brings something worth handing out.
+  local chests = floor(e.runs / 10)
+  if e.runs % 10 > 0 and rint(st, 10) <= e.runs % 10 then chests = chests + 1 end
+  local L = avgLevel(st, e.ids)
+  local lo, hi = gearFor(L, G.ECON.dungeon.itemLvl[1], G.ECON.dungeon.itemLvl[2])
+  local NAMES = { weapon = { "Deadlines Pickaxe", "Ratchet's Wrench", "Scarlet Monotony Mace" }, armor = { "Gnomeregret Hand-me-downs", "Smoky Jerkin", "Robes of the Monotonous" },
+    trinket = { "Lucky Coin", "Murloc Fin Charm", "Bent Spoon of Insight" } }
+  local taken = {}
+  for _ = 1, chests do
+    local who, slot, low
+    for _, id in ipairs(e.ids) do
+      local c = byId(st, id)
+      for _, sl in ipairs({ "weapon", "armor", "trinket" }) do
+        if c and not taken[K(id) .. sl] and (not low or c.gear[sl].lvl < low) then who, slot, low = c, sl, c.gear[sl].lvl end
+      end
+    end
+    if who then
+      taken[K(who.id) .. slot] = true
+      local it = { name = pick(st, NAMES[slot]), slot = slot, lvl = rrange(st, lo, hi), q = "rare", from = "Dungeon", chest = true, eligible = {} }
+      if slot == "armor" then it.type = G.ARMOR[who.cls] end
+      for i = 1, #e.ids do it.eligible[i] = e.ids[i] end
+      if sideRoll(st, (st.dungeonRuns or 0) * 3 + 7, G.BANK.boeChance) == 0 then it.boe = true end
+      st.pending[#st.pending + 1] = it
+    end
   end
   -- The loot: best first, each to whoever it helps most, against the gear they'll have after the earlier picks.
   local items = {}
