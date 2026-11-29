@@ -97,6 +97,8 @@ check("the hub's leaderboards button says when the lockouts reset", "Leaderboard
 press("Settings"); press("Guild data"); press("Practice reset"); press("Practice reset"); press("Done")
 check("a practice reset opens the Normal lockouts but not a new week", L.eval("FlightPathRaidersDB.guild.week") == 1 and L.eval("FPR_NS.Game.inPractice(FlightPathRaidersDB.guild)")
       and L.eval("FlightPathRaidersDB.guild.progress.magmadad.normalWeek") == False)
+check("but raiders keep this week's pull count, so practice can't train them faster",
+      L.eval("(function() for _, c in ipairs(FlightPathRaidersDB.guild.roster) do if next(c.pulls or {}) then return true end end return false end)()"))
 L.execute("FPR_NS.Board.Go('Prep', { boss = 'magmadad', mode = 'normal' })")
 press("Pull")
 L.execute("if FPR_NS.Board.page == 'Playback' then FPR_NS.Board.Go('Results', FPR_NS.Board.args) end")

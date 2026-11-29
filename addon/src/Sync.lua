@@ -5,7 +5,7 @@
 -- keeps only the ones that check out. Boards are worked out from the kept records, so two clients that hold
 -- the same records show the same boards.
 --
--- Messages (prefix FPR; at most 250 bytes each, sent a few a second):
+-- Messages (prefix FPRaiders; at most 250 bytes each, sent a few a second):
 --   h:<digest>:<0|1>   hello: what I hold (a hash of my record ids). 0 = first hello, 1 = a reply.
 --   i:<id>,<id>,...    inventory: the ids I hold (whispered to someone whose digest differs from mine).
 --   q:<id>             please send me this record (whispered).
@@ -39,6 +39,7 @@ function S.SimBoard() ns.db.simBoard = ns.db.simBoard or Ld().NewBoard(); return
 function S.View()
   local v = Ld().NewBoard()
   for id, r in pairs(S.Board().recs) do v.recs[id] = r end
+  v.disputed = S.Board().disputed
   if ns.db.settings.guildies ~= false then for id, r in pairs(S.SimBoard().recs) do v.recs[id] = r end end
   return v
 end
@@ -50,8 +51,8 @@ function S.Who()
   local wow = IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
   return { guild = ns.db.boardName or wow or (S.Me() .. "'s raid team"), tag = S.Me() }
 end
+-- The name without a realm, so a guildie from a connected realm matches the name in their own records.
 local function short(sender)
-  if Ambiguate then return Ambiguate(sender, "none") end
   return (string.match(sender or "", "^([^%-]+)")) or sender
 end
 local function canSend(channel) return channel == "WHISPER" or (IsInGuild and IsInGuild()) end
@@ -144,10 +145,11 @@ onMessage = function(msg, channel, sender)
 end
 
 -- After a ranked pull or a keystone: post this week's run (or the season's best key) to the guild.
+-- The record is made now (cheap); checking it waits for a job. Made now, so a weekly reset between the pull
+-- and the job can't lose the week's last fight.
 function S.PostRun(mode, raid)
+  local raw = Ld().RunRecord(ns.db.guild, mode, raid, S.Who(), ns.Core.Now())
   S.Job(function()
-    local st = ns.Core.Guild()
-    local raw = Ld().RunRecord(st, mode, raid, S.Who(), ns.Core.Now())
     if not raw then return end
     local status, why = Ld().Add(S.Board(), raw)
     if status == "new" or status == "better" then sendRecord(raw, "GUILD")
@@ -155,9 +157,8 @@ function S.PostRun(mode, raid)
   end)
 end
 function S.PostKey()
+  local raw = Ld().KeyRecord(ns.db.guild, S.Who(), ns.Core.Now())
   S.Job(function()
-    local st = ns.Core.Guild()
-    local raw = Ld().KeyRecord(st, S.Who(), ns.Core.Now())
     if not raw then return end
     local status = Ld().Add(S.Board(), raw)
     if status == "new" or status == "better" then sendRecord(raw, "GUILD") end

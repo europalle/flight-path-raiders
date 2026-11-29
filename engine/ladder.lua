@@ -260,8 +260,9 @@ function Ld.Add(board, raw, sender)
   board.checked = board.checked + 1
   if not e then board.bad[id] = why; board.rejected = board.rejected + 1; return "rejected", why end
   if sender and e.tag ~= sender then
-    why = sender .. " posted a run under " .. e.tag .. "'s name"
-    board.bad[id] = why; board.rejected = board.rejected + 1; return "rejected", why
+    -- Not cached: the same record may still arrive honestly from its owner or on request.
+    board.rejected = board.rejected + 1
+    return "rejected", sender .. " posted a run under " .. e.tag .. "'s name"
   end
   return Ld.Put(board, raw, e), e
 end

@@ -9,6 +9,7 @@ Each build the Director installs gets a version here, newest first.
 - Timers (expeditions, daily quests, the weekly reset) follow the server's clock, not your PC's.
 - The Training Dummy button moved to the top of the bench, so it no longer sits on the frame.
 - Small text fixes on the Send them out and DKP store windows.
+- A practice reset no longer lets raiders learn more than a normal week. Guildies from connected realms post under the right name. A run's last fight before the weekly reset still gets posted. The Boards page shows when a name is disputed.
 
 ## 0.9.1-alpha (2026-11-28)
 

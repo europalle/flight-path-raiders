@@ -317,7 +317,7 @@ G.SEASON_WEEKS = 10
 -- the week that starts at the 1 December 2026 reset (it closes on 8 December: week 2970).
 G.SEASON_EPOCH = 2970
 function G.SeasonOf(w)
-  if w >= G.SEASON_EPOCH then w = w - G.SEASON_EPOCH + 1 end
+  if w >= 1000 then w = w - G.SEASON_EPOCH + 1 end  -- a server week; the ones before season 1 count as season 1
   return math.max(1, floor((w - 1) / G.SEASON_WEEKS) + 1)
 end
 -- A keystone fight's seed: the week, the dungeon, the key level, the boss and how many keys the guild has
@@ -1750,8 +1750,8 @@ function G.PracticeReset(st)
     local p = st.progress[b.id]
     if p then p.normalWeek = false end
   end
-  for _, c in ipairs(st.roster) do c.pulls = {} end
-  st.freeWipe = {}
+  -- Raiders keep this week's pull counts (they only learn from the first few pulls a week) and the week's free
+  -- repairs stay used: practice is for trying cards, not for training faster.
   st.practice = G.WeekOf(st)
   return "Practice: Normal lockouts reset. Kills pay nothing until the server's weekly reset, and Heroic and Mythic wait for it."
 end
